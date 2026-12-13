@@ -715,9 +715,12 @@
 
   function buildPremium(me, you, youType, meType, sip, rel, diag, prob, reply, seed, temp) {
     const youEl = you.dayStem.el;
-    const days = ['월', '화', '수', '목', '금'];
-    const day = days[seed % days.length];
     const slot = TIME_SLOT[you.dayBranch.ko];
+    /* 주말 시간대면 요일도 주말로 맞춫다 */
+    const weekend = slot.time.indexOf('주말') > -1;
+    const slotTime = slot.time.replace(/^주말\s*/, '');
+    const days = weekend ? ['토', '일'] : ['월', '화', '수', '목', '금'];
+    const day = days[seed % days.length];
     const a = diag.answers;
     const phase = diag.phase;
     const warm = prob >= 45;
@@ -813,7 +816,7 @@
     if (phase.key === 'cut') oneThing = '이번 주는 연락하지 말고, 마주칠 때 1분 인사 한 번. 재점화는 그 1분에서 시작해요.';
     else if (a.signal === 'brake') oneThing = '이번 주는 연락을 한 번 줄이고, 만났을 때 사적인 질문 하나만. 선을 넘지 않는 게 목적이에요.';
     else if (a.initiator === 'meFirst') oneThing = '내가 트는 횟수를 절반으로. 이번 주는 상대가 트는지만 세어보기.';
-    else if (a.initiator === 'theyFirst') oneThing = '이번 주 ' + day + '요일 ' + slot.time + ', 받기만 하지 말고 먼저 한 번 보내기. 그 한 번이 상대의 온도를 올려요.';
+    else if (a.initiator === 'theyFirst') oneThing = '이번 주 ' + day + '요일 ' + slotTime + ', 받기만 하지 말고 먼저 한 번 보내기. 그 한 번이 상대의 온도를 올려요.';
     else if (a.tension === 'dry') oneThing = '이번 주는 장문 금지. 짧은 한 줄로 한 번만, 답장 텀은 상대에 맞추기.';
     else if (a.contact === 'group' || a.contact === 'online') oneThing = '이번 주 안에 둘만 볼 자리 하나 만들기. 30분이면 충분해요.';
     else oneThing = '이번 주 안에 1:1 약속을 한 번 제안하기. 거절당해도 관계가 깨지지 않는 수준으로.';
@@ -822,7 +825,7 @@
       reasons, probVerdict, probWhy, conclusion, oneThing,
       golden: {
         day: day,
-        time: slot.time,
+        time: slotTime,
         why: slot.why
       },
       reply,
