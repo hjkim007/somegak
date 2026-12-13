@@ -1,6 +1,7 @@
 # 로컬 테스트 캡처 — 배포본에 올리지 않음
 screenshot-*.png
 screenshot-*.jpg
+.deploy-pages.sh
 
 # OS / 편집기
 .DS_Store
