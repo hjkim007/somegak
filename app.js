@@ -1,7 +1,8 @@
 /* ============================================================
-   썸각 v5 — 사주×MBTI 썸·속마음 판독기
+   썸각 v6 — 사주×MBTI 썸·속마음 판독기
    Vanilla JS · no build · 모든 계산은 브라우저 안에서
    v5: 근거를 '자연물 기질 → MBTI 표현 → 현실 행동' 3단으로 복원.
+   v6: 카드 하단 회색 ‘근거’ 박스 전부 제거 — 인과는 본문 문장 안에서만.
    ============================================================ */
 (function () {
   'use strict';
@@ -1558,13 +1559,6 @@
     return s;
   }
 
-  /* 기질 + MBTI를 한 줄로 압축한 근거 줄 */
-  function tagMix(p, who) {
-    let s = who + ' = ‘' + tempOf(p).img + '’ 기질(' + tempOf(p).tag + ')';
-    if (p.mbti) s += ' × ' + p.mbti + '(' + MBTI_LAYER[p.mbti].tag + ')';
-    return s;
-  }
-
   /* 카드 ① 나랑 진짜 잘 맞는 사람일까? */
   function cardChem(m) {
     const you = m.you, me = m.me;
@@ -1599,12 +1593,9 @@
     moodParts.push('만나면 실제로 이런 장면이 나와요 — ' + esc(pickTell(tempOf(you).tell, m.seed, 3)));
 
     const rows = [
-      { n: '1', t: '왜 끌리는지', icon: '💗', body: pullParts,
-        ev: '이 네 가지가 겹쳐서 나온 결과예요. ' + esc(tagMix(me, '당신')) + ' / ' + esc(tagMix(you, '그 사람')) },
-      { n: '2', t: '어디서 삐걱일 수 있는지', icon: '⚡', body: rubParts,
-        ev: '두 사람의 결이 ‘' + esc(rel.name) + '’이고, 상대 기질이 ‘' + esc(tempOf(you).img) + '’' + part(tempOf(you).img, '이라서', '라서') + ' 그래요. ' + esc(tagMix(you, '그 사람')) },
-      { n: '3', t: '둘이 만나면 어떤 분위기인지', icon: '🫧', body: moodParts,
-        ev: '두 사람의 결(‘' + esc(rel.short) + '’) + 지금 접점(‘' + esc(m.diag.pick.contact.label) + '’) + 그 사람의 기질(‘' + esc(tempOf(you).img) + '’)이 겹친 결과예요.' }
+      { n: '1', t: '왜 끌리는지', icon: '💗', body: pullParts },
+      { n: '2', t: '어디서 삐걱일 수 있는지', icon: '⚡', body: rubParts },
+      { n: '3', t: '둘이 만나면 어떤 분위기인지', icon: '🫧', body: moodParts }
     ];
 
     let html = '<div class="chem-top">' +
@@ -1613,18 +1604,16 @@
       '</div>' +
       '<div class="chem-bar"><i style="width:' + m.base.score + '%"></i></div>';
 
-    /* 두 사람의 기질 원리 — 근거를 먼저 보여줘요 */
+    /* 두 사람의 기질 원리 */
     html += '<div class="blk two">' +
       '<p class="blk-p">' + temperLine(me, '나') + '</p>' +
       '<p class="blk-p">' + temperLine(you, '그 사람') + '</p>' +
-      '<p class="ev"><span>근거</span>태어난 날의 기질(자연물 비유) + 태어난 날의 리듬 + MBTI 표현 방식. 세 가지를 이어서 읽었어요.' + ((me.mbti && you.mbti) ? '' : ' (MBTI를 비워둔 사람은 기질만으로 읽었어요.)') + ' ' + esc(tagMix(me, '당신')) + ' / ' + esc(tagMix(you, '그 사람')) + '</p>' +
       '</div>';
 
     rows.forEach((r) => {
       html += '<div class="blk">' +
         '<div class="blk-t"><span class="blk-no">' + r.n + '</span><b>' + r.icon + ' ' + r.t + '</b></div>' +
         r.body.filter(Boolean).map((p) => '<p class="blk-p">' + p + '</p>').join('') +
-        '<p class="ev"><span>근거</span>' + r.ev + '</p>' +
         '</div>';
     });
 
@@ -1635,7 +1624,7 @@
     html += '<div class="blk"><div class="blk-t"><b>🔍 소름 체크 · 당신 쪽</b></div>' +
       '<p class="blk-p">맞는 게 두 개 이상이면, 위 해석은 거의 그대로 맞아요.</p>' +
       '<ul class="sore">' + mine.slice(0, 3).map((x) => '<li><span class="ck"></span><span>' + esc(x) + '</span></li>').join('') + '</ul>' +
-      '<p class="ev"><span>근거</span>당신의 ‘' + esc(tempOf(me).img) + '’ 기질' + (me.mbti ? ' + ' + me.mbti : '') + ' + 고르신 접점 상황(‘' + esc(m.diag.pick.contact.label) + '’)에서 나오는 행동이에요.</p></div>';
+      '</div>';
 
     return html;
   }
@@ -1789,8 +1778,7 @@
         mindRow('편한 사이', m.mind.com, 'cool') +
       '</div>' +
       '<h3 class="mind-head">' + esc(c.head) + '</h3>' +
-      '<p class="mind-lead">' + c.body + '</p>' +
-      '<p class="ev"><span>근거</span>그 사람의 ‘' + esc(t.img) + '’ 기질 → 태어난 날의 리듬(‘' + esc(b.img) + '’) → ' + (you.mbti ? you.mbti + ' 표현 방식' : '표현 방식은 기질로만') + '. 이 세 단을 이어서 읽었어요.</p>';
+      '<p class="mind-lead">' + c.body + '</p>';
 
     html += '<div class="sense-box">' +
       '<div class="sense-head">🔮 ' + esc(c.senseHead) + '</div>' +
@@ -1805,7 +1793,7 @@
     notes.forEach((n) => {
       html += '<div class="why-row"><b>' + esc(n.q) + '</b><p>' + n.a + '</p></div>';
     });
-    html += '<p class="ev"><span>근거</span>위 행동들은 탄생일의 기질(‘' + esc(t.img) + '’)과 그날의 리듬(‘' + esc(b.img) + '’), ' + (L ? you.mbti + '의 표현 방식' : '지금 고르신 상황') + '에서 하나씩 따라 나온 거예요.</p></div>';
+    html += '</div>';
 
     /* 소름 체크 — 그 사람 쪽 */
     const his = [pickTell(t.tell, m.seed, 1)];
@@ -1814,7 +1802,7 @@
     html += '<div class="blk"><div class="blk-t"><b>🫣 이 사람, 이런 모습 본 적 있죠?</b></div>' +
       '<p class="blk-p">세 개 중 하나만 본 적 있어도, 위 해석은 거의 맞아요.</p>' +
       '<ul class="sore">' + his.slice(0, 3).map((x) => '<li><span class="ck"></span><span>' + esc(x) + '</span></li>').join('') + '</ul>' +
-      '<p class="ev"><span>근거</span>그 사람의 ‘' + esc(t.img) + '’ 기질' + (you.mbti ? ' + ' + you.mbti : '') + ' + 고르신 상황(‘' + esc(m.diag.pick.signal.label) + '’)에서 나오는 행동이에요.</p></div>';
+      '</div>';
 
     /* 내가 고른 상황 요약 */
     html += '<div class="picked">' +
@@ -1864,7 +1852,7 @@
     html += '<div class="blk"><div class="blk-t"><b>⏰ 언제, 얼마나 기대하면 될까</b></div>' +
       '<div class="why-row"><b>연락 텀은 이 정도</b><p>' + esc(ybp.pace) + '. 그 사람의 마음 리듬이 <b>‘' + esc(feelOf(m.you).img) + '’</b> 쪽이라 ' + esc(feelOf(m.you).why) + (yb ? ' 여기에 ' + m.you.mbti + '라 ' + esc(yb.why) : '') + '</p></div>' +
       '<div class="why-row"><b>확률이 이렇게 나온 이유</b><p>' + esc(m.diag.initiator.probWhy) + '</p></div>' +
-      '<p class="ev"><span>근거</span>그 사람의 마음 리듬(‘' + esc(feelOf(m.you).img) + '’) + ' + (yb ? m.you.mbti + '의 연락 방식(' + esc(yb.tag) + ') + ' : '') + '고르신 상황 4개. 이 세 가지를 같이 계산했어요.</p></div>';
+      '</div>';
 
     return html;
   }
@@ -1969,10 +1957,7 @@
       '<p class="say-note">보내기 전 규칙: 답장은 상대가 보낸 뒤 2~6시간 안에. 같은 날 두 번 연속은 보내지 않기.</p></div>';
 
     html += '<div class="blk"><div class="blk-t"><b>🚫 절대 하면 안 되는 행동</b></div>' +
-      '<ul class="dont-list">' + donts.map((d) => '<li><span class="x">✕</span><span>' + esc(d) + '</span></li>').join('') + '</ul>' +
-      '<p class="ev"><span>근거</span>그 사람이 선을 긋는 지점은 ‘' + esc(tempOf(m.you).img) + '’ 기질(' + esc(tempOf(m.you).tag) + ')' +
-        (m.you.mbti ? ' + ' + m.you.mbti + '가 ' + esc(MBTI_TYPES[m.you.mbti].avoid) + part(MBTI_TYPES[m.you.mbti].avoid, '을', '를') + ' 싫어한다는 점' : '') +
-        ' + 고르신 상황(‘' + esc(m.diag.pick.signal.label) + '’)에서 나왔어요.</p></div>';
+      '<ul class="dont-list">' + donts.map((d) => '<li><span class="x">✕</span><span>' + esc(d) + '</span></li>').join('') + '</ul></div>';
 
     html += '<div class="blk"><div class="blk-t"><b>📅 앞으로 4주 흐름</b></div>' +
       '<div class="weeks">' + weeks.map((w) => '<div class="week"><span class="week-n">' + w.n + '</span><div><b>' + esc(w.title) + '</b><p>' + esc(w.body) + '</p></div></div>').join('') + '</div>' +
