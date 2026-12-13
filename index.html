@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2A1523">
+<title>썸각 — 사주×MBTI 썸·속마음 판독기</title>
+<meta name="description" content="생년월일과 MBTI만 넣으면, 사주 일주·오행과 MBTI 케미로 상대의 속마음 온도와 연락 타이밍을 읽어드려요.">
+<meta property="og:title" content="썸각 — 사주×MBTI 썸·속마음 판독기">
+<meta property="og:description" content="그 사람, 나를 어떻게 보고 있을까? 30초면 속마음 온도가 나와요.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">💘</span><span>썸각</span></div>
+    <div class="badge">사주 × MBTI</div>
+  </header>
+
+  <!-- ============ 오픈 베타 안내 ============ -->
+  <div class="beta-bar" id="beta-bar" hidden>
+    <span class="beta-emoji">🎉</span>
+    <span class="beta-text"><b>오픈 베타 무료 공개</b> · 전체 리포트가 그냥 다 열려요</span>
+    <button type="button" class="beta-copy" data-share="copy">링크 복사</button>
+  </div>
+
+  <!-- ============ 입력 화면 ============ -->
+  <main id="view-input" class="view">
+    <section class="hero-intro">
+      <p class="eyebrow">30초면 끝</p>
+      <h1>그 사람, 나를<br><em>어떻게</em> 보고 있을까?</h1>
+      <p class="lede">생년월일과 MBTI만 넣으면 사주 일주·오행과 MBTI 케미로 상대의 <strong>속마음 온도</strong>를 읽어드려요.</p>
+      <div class="hero-tags">
+        <span>속마음 온도</span><span>케미 유형</span><span>연락 타이밍</span>
+      </div>
+    </section>
+
+    <form id="reading-form" novalidate autocomplete="off">
+      <section class="card person-card">
+        <div class="p-head">
+          <div class="p-title"><span class="p-emoji">🙋‍♀️</span> 나</div>
+          <div class="pillar-chip" id="me-pillar">생년월일을 선택하면 일주가 나와요</div>
+        </div>
+        <div class="date-row" data-person="me">
+          <select id="me-year" aria-label="내 출생 연도"></select>
+          <select id="me-month" aria-label="내 출생 월"></select>
+          <select id="me-day" aria-label="내 출생 일"></select>
+        </div>
+        <p class="hint">양력 생년월일 · 태어난 시간은 필요 없어요</p>
+        <div class="field-label">MBTI <span>모르면 넘어가도 돼요</span></div>
+        <div class="mbti-grid" id="me-mbti" role="group" aria-label="내 MBTI"></div>
+      </section>
+
+      <section class="card person-card">
+        <div class="p-head">
+          <div class="p-title"><span class="p-emoji">💌</span> 그 사람</div>
+          <div class="pillar-chip" id="you-pillar">생년월일을 선택하면 일주가 나와요</div>
+        </div>
+        <div class="date-row" data-person="you">
+          <select id="you-year" aria-label="상대방 출생 연도"></select>
+          <select id="you-month" aria-label="상대방 출생 월"></select>
+          <select id="you-day" aria-label="상대방 출생 일"></select>
+        </div>
+        <p class="hint">양력 생년월일 · 모르면 대략이라도 괜찮아요</p>
+        <div class="field-label">MBTI <span>모르면 넘어가도 돼요</span></div>
+        <div class="mbti-grid" id="you-mbti" role="group" aria-label="상대방 MBTI"></div>
+      </section>
+
+      <section class="card">
+        <div class="field-label big">지금 우리, 어디쯤이에요?</div>
+        <div class="chips" id="situation-chips" role="radiogroup" aria-label="현재 관계 상황"></div>
+      </section>
+
+      <p class="form-error" id="form-error" role="alert" hidden></p>
+
+      <button type="submit" class="cta" id="submit-btn">
+        내 속마음 온도 확인하기 <span class="cta-arrow">→</span>
+      </button>
+      <p class="fineprint">입력한 정보는 서버로 전송되지 않고 이 브라우저 안에서만 계산돼요.</p>
+    </form>
+
+    <footer class="app-foot">
+      <p>재미로 보는 콘텐츠예요. 관계의 결정은 언제나 내 몫.</p>
+    </footer>
+  </main>
+
+  <!-- ============ 결과 화면 ============ -->
+  <main id="view-result" class="view" hidden>
+    <div class="result-top">
+      <button class="ghost-btn" id="back-btn" type="button">← 다시 입력</button>
+      <div class="badge soft" id="result-badge">리포트</div>
+    </div>
+    <div id="result-root"></div>
+    <footer class="app-foot">
+      <p>재미로 보는 콘텐츠예요. 관계의 결정은 언제나 내 몫.</p>
+    </footer>
+  </main>
+
+</div>
+
+<!-- ============ 결제 유도 하단 바 ============ -->
+<div class="buy-bar" id="buy-bar" hidden>
+  <div class="inner">
+    <div class="buy-copy">
+      <strong>전체 리포트</strong>
+      <span>속마음 이유 · 연락 타이밍 · 먹히는 말</span>
+    </div>
+    <button class="cta small" id="open-paywall" type="button">3,900원<span class="cta-sub">열기</span></button>
+  </div>
+</div>
+
+<!-- ============ 결제/코드 모달 ============ -->
+<div class="modal" id="paywall" aria-hidden="true">
+  <div class="modal-scrim" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="grabber"></div>
+    <button class="sheet-close" id="sheet-close" aria-label="닫기" type="button">✕</button>
+
+    <div class="sheet-head">
+      <p class="kicker">전체 리포트</p>
+      <h2 id="sheet-title"><span data-price>3,900원</span>으로<br>속마음 끝까지 보기</h2>
+      <p class="sheet-sub">세 가지만 열면 됩니다. 지금 바로.</p>
+    </div>
+
+    <ul class="unlock-list">
+      <li><span>1</span> 상대가 호감인지, 선을 긋는 진짜 이유</li>
+      <li><span>2</span> 먼저 연락 올 확률 & 골든타임</li>
+      <li><span>3</span> 하면 안 되는 행동 vs 먹히는 한 마디</li>
+    </ul>
+
+    <div class="pay-box">
+      <div class="pay-row">
+        <div class="pay-label">입금 금액</div>
+        <div class="pay-value strong" data-price>3,900원</div>
+      </div>
+      <div class="pay-row">
+        <div class="pay-label">입금 계좌</div>
+        <div class="pay-value">
+          <span id="account-text">○○은행 000-0000-0000</span>
+          <button class="mini-btn" id="copy-account" type="button">복사</button>
+        </div>
+      </div>
+      <div class="pay-row">
+        <div class="pay-label">예금주</div>
+        <div class="pay-value" id="account-holder">예금주 ○○○</div>
+      </div>
+    </div>
+
+    <a class="cta ghost" id="transfer-link" href="#" target="_blank" rel="noopener">송금 링크로 바로 보내기</a>
+
+    <div class="steps">
+      <div><b>STEP 1</b> 위 계좌로 3,900원을 입금해요.</div>
+      <div><b>STEP 2</b> 입금자명 확인 후 열람 코드를 보내드려요.</div>
+      <div><b>STEP 3</b> 받은 코드를 아래에 넣으면 바로 열려요.</div>
+    </div>
+
+    <div class="code-block">
+      <label for="code-input" class="field-label">열람 코드</label>
+      <div class="code-row">
+        <input id="code-input" type="text" inputmode="text" autocomplete="one-time-code" placeholder="코드를 입력해 주세요" maxlength="24" spellcheck="false">
+        <button class="cta small solid" id="unlock-btn" type="button">열람</button>
+      </div>
+      <p class="code-error" id="code-error" role="alert" hidden>코드가 맞지 않아요. 다시 확인해 주세요.</p>
+      <p class="demo-hint" id="demo-hint" hidden>데모 버전이에요 · 테스트 코드 <b>LOVE3900</b></p>
+    </div>
+
+    <p class="sheet-note" id="support-note">입금 후 영업시간 내에 열람 코드를 보내드려요.</p>
+    <p class="sheet-note dim">코드는 이 브라우저에만 저장되고, 다른 기기에서는 다시 입력해야 해요.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<noscript><p style="padding:24px;text-align:center">이 리포트는 자바스크립트가 필요해요. 브라우저 설정을 확인해 주세요.</p></noscript>
+
+<script src="app.js"></script>
+</body>
+</html>

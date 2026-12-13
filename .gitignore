@@ -1,0 +1,8 @@
+# 로컬 테스트 캡처 — 배포본에 올리지 않음
+screenshot-*.png
+screenshot-*.jpg
+
+# OS / 편집기
+.DS_Store
+Thumbs.db
+*.swp
