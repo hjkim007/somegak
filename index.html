@@ -32,9 +32,9 @@
     <section class="hero-intro">
       <p class="eyebrow">30초면 끝</p>
       <h1>그 사람, 나를<br><em>어떻게</em> 보고 있을까?</h1>
-      <p class="lede">생년월일과 MBTI에 <strong>4문항</strong>만 더하면, 사주 일주·오행과 MBTI 케미에 지금 상황까지 얹어서 상대의 <strong>속마음 온도</strong>를 읽어드려요.</p>
+      <p class="lede">생년월일(양력·음력)과 MBTI, <strong>4문항</strong>만 더하면 사주 일주·오행과 MBTI 케미를 한 번에 엮어서 상대의 <strong>속마음 온도</strong>와 지금 할 행동까지 읽어드려요.</p>
       <div class="hero-tags">
-        <span>4문항 상황 진단</span><span>속마음 온도</span><span>연락 타이밍</span>
+        <span>사주×MBTI 기본 궁합</span><span>4문항 상황 판정</span><span>속마음 온도</span>
       </div>
     </section>
 
@@ -42,14 +42,25 @@
       <section class="card person-card">
         <div class="p-head">
           <div class="p-title"><span class="p-emoji">🙋‍♀️</span> 나</div>
-          <div class="pillar-chip" id="me-pillar">생년월일을 선택하면 일주가 나와요</div>
+          <div class="pillar-chip" id="me-pillar">생년월일을 넣으면 일주가 나와요</div>
         </div>
         <div class="date-row" data-person="me">
-          <select id="me-year" aria-label="내 출생 연도"></select>
-          <select id="me-month" aria-label="내 출생 월"></select>
-          <select id="me-day" aria-label="내 출생 일"></select>
+          <input class="date-input" id="me-date" type="text" inputmode="numeric" maxlength="10"
+            autocomplete="bday" spellcheck="false" placeholder="1983-09-24"
+            aria-label="내 생년월일 8자리" aria-describedby="me-hint">
         </div>
-        <p class="hint">양력 생년월일 · 태어난 시간은 필요 없어요</p>
+        <p class="hint" id="me-hint">숫자만 쳐도 돼요 · 예) 19830924</p>
+        <div class="seg-row">
+          <div class="seg" id="me-cal" role="group" aria-label="내 생년월일 달력">
+            <button type="button" data-v="solar" class="on">양력</button>
+            <button type="button" data-v="lunar">음력</button>
+            <button type="button" data-v="leap">음력(윤달)</button>
+          </div>
+          <div class="seg sex" id="me-sex" role="group" aria-label="내 성별">
+            <button type="button" data-v="f" class="on">여자</button>
+            <button type="button" data-v="m">남자</button>
+          </div>
+        </div>
         <div class="field-label">MBTI <span>모르면 넘어가도 돼요</span></div>
         <div class="mbti-grid" id="me-mbti" role="group" aria-label="내 MBTI"></div>
       </section>
@@ -57,14 +68,25 @@
       <section class="card person-card">
         <div class="p-head">
           <div class="p-title"><span class="p-emoji">💌</span> 그 사람</div>
-          <div class="pillar-chip" id="you-pillar">생년월일을 선택하면 일주가 나와요</div>
+          <div class="pillar-chip" id="you-pillar">생년월일을 넣으면 일주가 나와요</div>
         </div>
         <div class="date-row" data-person="you">
-          <select id="you-year" aria-label="상대방 출생 연도"></select>
-          <select id="you-month" aria-label="상대방 출생 월"></select>
-          <select id="you-day" aria-label="상대방 출생 일"></select>
+          <input class="date-input" id="you-date" type="text" inputmode="numeric" maxlength="10"
+            autocomplete="bday" spellcheck="false" placeholder="1992-04-07"
+            aria-label="상대방 생년월일 8자리" aria-describedby="you-hint">
         </div>
-        <p class="hint">양력 생년월일 · 모르면 대략이라도 괜찮아요</p>
+        <p class="hint" id="you-hint">숫자만 쳐도 돼요 · 모르면 대략이라도 괜찮아요</p>
+        <div class="seg-row">
+          <div class="seg" id="you-cal" role="group" aria-label="상대방 생년월일 달력">
+            <button type="button" data-v="solar" class="on">양력</button>
+            <button type="button" data-v="lunar">음력</button>
+            <button type="button" data-v="leap">음력(윤달)</button>
+          </div>
+          <div class="seg sex" id="you-sex" role="group" aria-label="상대방 성별">
+            <button type="button" data-v="f">여자</button>
+            <button type="button" data-v="m" class="on">남자</button>
+          </div>
+        </div>
         <div class="field-label">MBTI <span>모르면 넘어가도 돼요</span></div>
         <div class="mbti-grid" id="you-mbti" role="group" aria-label="상대방 MBTI"></div>
       </section>

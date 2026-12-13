@@ -160,8 +160,35 @@ h1 em{
   border-color:rgba(201,60,96,.22);
 }
 
-/* ---------- date selects ---------- */
-.date-row{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:7px}
+/* ---------- date input (타이핑) ---------- */
+.date-row{display:block}
+.date-input{
+  width:100%;height:50px;padding:0 14px;
+  font-family:var(--font);font-size:20px;font-weight:700;letter-spacing:.07em;
+  color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-radius:13px;outline:none;
+  transition:border-color .18s,background .18s,box-shadow .18s;
+  font-variant-numeric:tabular-nums;
+}
+.date-input::placeholder{color:#C2ACB6;font-weight:600;letter-spacing:.05em}
+.date-input:focus{border-color:var(--rose);background:#fff;box-shadow:0 0 0 3px rgba(201,60,96,.1)}
+.date-input.is-bad{border-color:rgba(201,60,96,.5);background:#FFFAFB}
+.hint.is-bad{color:var(--rose-deep);font-weight:700}
+
+/* ---------- 양력/음력 · 성별 토글 ---------- */
+.seg-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.seg{display:flex;flex:1 1 100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{
+  flex:1;min-width:0;height:34px;padding:0 5px;border:0;border-radius:9px;background:transparent;
+  font-family:var(--font);font-size:11px;font-weight:700;color:var(--muted);letter-spacing:-.03em;
+  cursor:pointer;transition:background .16s,color .16s,box-shadow .16s;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.seg button.on{background:#fff;color:var(--rose-deep);box-shadow:0 3px 10px -6px rgba(60,20,40,.55)}
+.seg.sex{flex:0 0 auto;min-width:158px}
+.seg.sex button{font-size:12px;padding:0 14px}
+
+/* ---------- date selects (legacy) ---------- */
 .date-row select{
   appearance:none;-webkit-appearance:none;
   width:100%;height:46px;padding:0 26px 0 12px;
@@ -711,4 +738,108 @@ h1 em{
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+
+
+/* ---------- 파트 구분 (v3 통합 리포트) ---------- */
+.part-head{display:flex;align-items:center;gap:10px;margin:28px 4px 10px}
+.part-no{
+  flex:0 0 auto;width:26px;height:26px;border-radius:9px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#4A2337,#2A1523);color:#fff;font-size:13px;font-weight:800;
+}
+.part-tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.part-tt b{font-size:16px;font-weight:800;letter-spacing:-.03em}
+.part-tt span{font-size:10.5px;color:var(--muted);font-weight:600}
+.part-meta{
+  flex:0 0 auto;font-size:10px;font-weight:800;color:var(--rose-deep);
+  background:var(--rose-tint);border:1px solid rgba(201,60,96,.18);
+  padding:4px 8px;border-radius:999px;white-space:nowrap;
+}
+.hero-base{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  margin:-2px 0 13px;font-size:11px;font-weight:700;color:#CE9FAF;
+}
+.hero-base b{color:#FFD3DD;font-weight:800}
+.hero-base .dot{opacity:.6}
+
+/* ---------- A1 사람별 성향 ---------- */
+.persona{padding:15px 0 16px;border-top:1px dashed rgba(120,80,95,.16)}
+.persona:first-child{border-top:0;padding-top:2px}
+.persona:last-child{padding-bottom:2px}
+.persona-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.persona-head .who{
+  font-size:10px;font-weight:800;letter-spacing:.05em;color:var(--rose-deep);
+  background:var(--rose-tint);border:1px solid rgba(201,60,96,.18);
+  padding:3px 7px;border-radius:999px;
+}
+.persona-head b{font-size:14.5px;font-weight:800;letter-spacing:-.02em}
+.persona-tag{margin-left:auto;font-size:10.5px;font-weight:700;color:var(--muted)}
+.persona-cal{margin:6px 0 0;font-size:10.5px;color:var(--muted);font-weight:600;line-height:1.5}
+.el-bars{display:grid;gap:5px;margin:11px 0 12px}
+.el-bar{display:grid;grid-template-columns:18px 1fr 16px;align-items:center;gap:8px}
+.el-name{font-size:10.5px;font-weight:800;color:var(--ink-soft)}
+.el-track{height:7px;border-radius:99px;background:var(--bg-deep);overflow:hidden}
+.el-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#E9A0AF,#C93C60)}
+.el-bar.is-empty .el-name{color:#C3AEB7}
+.el-bar.is-empty .el-track i{background:rgba(120,80,95,.14)}
+.el-num{font-size:10px;font-weight:700;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.persona .persona-love{margin:0 0 8px!important;font-size:12.5px!important;line-height:1.68!important;color:var(--ink-soft)!important}
+.persona .persona-el{margin:0 0 9px!important;font-size:11.5px!important;line-height:1.64!important;color:var(--muted)!important}
+.persona .persona-el b{color:var(--ink-soft)}
+.persona .persona-mbti{margin:0 0 9px!important;font-size:12px!important;line-height:1.66!important;color:var(--ink-soft)!important}
+.persona .persona-mbti.dim{color:var(--muted)!important}
+.persona .persona-note{
+  margin:0!important;padding:10px 11px;background:var(--bg);border-radius:11px;
+  font-size:11px!important;line-height:1.64!important;color:var(--muted)!important;
+}
+
+/* ---------- A2 기본 사주 궁합 ---------- */
+.chem-score{display:flex;align-items:baseline;gap:11px;padding:2px 0 11px}
+.cs-num{flex:0 0 auto;font-size:32px;font-weight:800;letter-spacing:-.045em;color:var(--rose-deep);line-height:1}
+.cs-num span{font-size:14px;font-weight:700;vertical-align:super;margin-left:1px}
+.cs-body{flex:1;min-width:0}
+.cs-grade{font-size:13.5px;font-weight:800;letter-spacing:-.025em}
+.cs-track{height:9px}
+.cs-note{margin:8px 0 14px;font-size:10.5px;line-height:1.55;color:var(--muted)}
+.kv{display:flex;gap:9px;padding:11px 0;border-top:1px dashed rgba(120,80,95,.16)}
+.kv-k{flex:0 0 34px;font-size:10.5px;font-weight:800;color:var(--rose-deep);padding-top:2px}
+.kv p{margin:0!important;font-size:12px!important;line-height:1.68!important;color:var(--ink-soft)!important}
+
+/* ---------- A3 사주×MBTI 통합 ---------- */
+.blend-card{background:linear-gradient(158deg,#fff 0%,#FDF4F6 100%);border-color:rgba(201,60,96,.16)}
+.blend-head{
+  margin:0 0 13px!important;font-size:14px!important;line-height:1.55!important;
+  font-weight:800;color:#4A2230!important;letter-spacing:-.03em;
+}
+.blend-p{margin:0 0 10px!important;font-size:12.5px!important;line-height:1.74!important;color:var(--ink-soft)!important}
+.blend-p:last-child{margin-bottom:0!important}
+
+/* ---------- B 판정 카드 ---------- */
+.verdict-card{
+  background:var(--card);border:1px solid rgba(201,60,96,.22);
+  border-radius:var(--radius);padding:16px 17px 17px;box-shadow:var(--shadow);
+}
+.vd-badge{
+  display:inline-block;font-size:11px;font-weight:800;color:#fff;
+  background:linear-gradient(135deg,#E45B7E,#A9284C);
+  padding:5px 10px;border-radius:999px;letter-spacing:-.015em;
+}
+.vd-bars{display:grid;gap:8px;margin:14px 0 12px}
+.vd-bar{display:grid;grid-template-columns:56px 1fr 34px;align-items:center;gap:9px}
+.vd-l{font-size:10.5px;font-weight:700;color:var(--muted)}
+.vd-track{height:8px;border-radius:99px;background:var(--bg-deep);overflow:hidden}
+.vd-track i{
+  display:block;height:100%;border-radius:99px;width:0;
+  background:linear-gradient(90deg,#E9A0AF,#C93C60);
+  transition:width .9s .25s cubic-bezier(.22,.9,.25,1);
+}
+.vd-bar.real .vd-track i{background:linear-gradient(90deg,#C9B7E8,#7C5BB8)}
+.vd-n{font-size:11px;font-weight:800;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.vd-read{margin:0;font-size:12.5px;line-height:1.74;color:var(--ink-soft);letter-spacing:-.01em}
+.vd-read b{color:var(--ink);font-weight:700}
+.vd-temp{margin:10px 0 0;font-size:10.5px;color:var(--muted);font-weight:600}
+.vd-temp b{color:var(--rose-deep);font-weight:800}
+.golden .g-base{
+  margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.13);
+  font-size:10.5px;line-height:1.55;color:#C9A2AE;
 }

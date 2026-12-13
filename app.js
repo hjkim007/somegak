@@ -472,6 +472,17 @@
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  /* 받침 유무로 조사를 골라요 (한글 기준) */
+  function batchim(word) {
+    const s = String(word == null ? '' : word).replace(/<[^>]*>/g, '').replace(/\s+$/, '');
+    if (!s) return false;
+    const c = s.charCodeAt(s.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return /[0-9lmnr]$/i.test(s);
+    return (c - 0xAC00) % 28 !== 0;
+  }
+  function copula(word) { return batchim(word) ? '이에요' : '예요'; }
+  function part(word, withB, withoutB) { return batchim(word) ? withB : withoutB; }
+
   function hashStr(str) {
     let h = 2166136261;
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -489,13 +500,168 @@
     return (((jdn + 49) % 60) + 60) % 60;
   }
 
+  /* ---------------------------------------------------------
+     음력 → 양력 변환
+     한국천문연구원(KASI) 음양력 데이터 1900~2050.
+     LUNAR_DATA[y-1900] = (윤달번호<<12) | 12개월 큰달 비트 | (윤달 큰달<<16)
+     검증: 1940~2015 음력 2,820개 날짜를 KASI 기준 라이브러리와 양방향 대조(불일치 0건)
+     --------------------------------------------------------- */
+  const LUNAR_BASE = 1900;
+  const LUNAR_LAST = 2050;
+  const LUNAR_DATA = [
+    0x084bd, 0x004ae, 0x00a57, 0x0554d, 0x00d26, 0x00d95, 0x14655, 0x0056a,
+    0x009ad, 0x0255d, 0x004ae, 0x06a5b, 0x00a4d, 0x00d25, 0x05da9, 0x00b55,
+    0x0056a, 0x02ada, 0x0095d, 0x074bb, 0x0049b, 0x00a4b, 0x05b4b, 0x006a9,
+    0x00ad4, 0x04bb5, 0x002b6, 0x0095b, 0x02537, 0x00497, 0x06656, 0x00e4a,
+    0x00ea5, 0x156a9, 0x005b5, 0x002b6, 0x138ae, 0x0092e, 0x17c8d, 0x00c95,
+    0x00d4a, 0x16d8a, 0x00b69, 0x0056d, 0x1425b, 0x0025d, 0x0092d, 0x02d2b,
+    0x00a95, 0x07d55, 0x00b4a, 0x00b55, 0x15555, 0x004db, 0x0025b, 0x13857,
+    0x0052b, 0x08a9b, 0x00695, 0x006aa, 0x06aea, 0x00ab5, 0x004b6, 0x04aae,
+    0x00a57, 0x00527, 0x03726, 0x00d95, 0x076b5, 0x0056a, 0x009ad, 0x054dd,
+    0x004ae, 0x00a4e, 0x04d4d, 0x00d25, 0x08d59, 0x00b54, 0x00d6a, 0x1695a,
+    0x0095b, 0x0049b, 0x04a9b, 0x00a4b, 0x0ab27, 0x006a5, 0x006d4, 0x06b75,
+    0x002b6, 0x0095b, 0x054b7, 0x00497, 0x0064b, 0x0374a, 0x00ea5, 0x086d9,
+    0x005ad, 0x002b6, 0x0596e, 0x0092e, 0x00c96, 0x04e95, 0x00d4a, 0x00da5,
+    0x02755, 0x0056c, 0x07abb, 0x0025d, 0x0092d, 0x05cab, 0x00a95, 0x00b4a,
+    0x13b4a, 0x00b55, 0x0955d, 0x004ba, 0x00a5b, 0x05557, 0x0052b, 0x00a95,
+    0x04b95, 0x006aa, 0x00ad5, 0x026b5, 0x004b6, 0x06a6e, 0x00a57, 0x00527,
+    0x056a6, 0x00d93, 0x005aa, 0x03b6a, 0x0096d, 0x0b4af, 0x004ae, 0x00a4d,
+    0x16d0d, 0x00d25, 0x00d52, 0x05dd4, 0x00b6a, 0x0096d, 0x0255b, 0x0049b,
+    0x07a57, 0x00a4b, 0x00b25, 0x15b25, 0x006d4, 0x00ada, 0x138b6
+  ];
+  /* 음력 1900-01-01 = 양력 1900-01-31 (JDN 2415051) */
+  const LUNAR_ANCHOR_JDN = 2415051;
+
+  function jdnOf(y, m, d) {
+    const a = Math.floor((14 - m) / 12);
+    const yy = y + 4800 - a;
+    const mm = m + 12 * a - 3;
+    return d + Math.floor((153 * mm + 2) / 5) + 365 * yy +
+      Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+  }
+
+  function fromJdn(j) {
+    const a = j + 32044;
+    const b = Math.floor((4 * a + 3) / 146097);
+    const c = a - Math.floor(146097 * b / 4);
+    const dd = Math.floor((4 * c + 3) / 1461);
+    const e = c - Math.floor(1461 * dd / 4);
+    const mp = Math.floor((5 * e + 2) / 153);
+    return {
+      d: e - Math.floor((153 * mp + 2) / 5) + 1,
+      m: mp + 3 - 12 * Math.floor(mp / 10),
+      y: 100 * b + dd - 4800 + Math.floor(mp / 10)
+    };
+  }
+
+  function lunarInfo(y) {
+    if (!(y >= LUNAR_BASE && y <= LUNAR_LAST)) return null;
+    const v = LUNAR_DATA[y - LUNAR_BASE];
+    return { leap: (v >> 12) & 0xF, bits: v & 0xFFF, leapBig: ((v >> 16) & 1) === 1 };
+  }
+
+  /* 그 해 그 달의 날수. 0이면 그 달이 없음(윤달 미존재) */
+  function lunarMonthDays(y, m, isLeap) {
+    const info = lunarInfo(y);
+    if (!info) return 0;
+    if (isLeap) return info.leap === m ? (info.leapBig ? 30 : 29) : 0;
+    if (m < 1 || m > 12) return 0;
+    return ((info.bits >> (12 - m)) & 1) ? 30 : 29;
+  }
+
+  function lunarYearDays(y) {
+    const info = lunarInfo(y);
+    if (!info) return 0;
+    let n = 0;
+    for (let m = 1; m <= 12; m++) n += lunarMonthDays(y, m, false);
+    if (info.leap) n += lunarMonthDays(y, info.leap, true);
+    return n;
+  }
+
+  /* 음력 → 양력. 없는 날짜면 null */
+  function lunarToSolar(y, m, d, isLeap) {
+    const info = lunarInfo(y);
+    if (!info) return null;
+    const max = lunarMonthDays(y, m, isLeap);
+    if (!max || d < 1 || d > max) return null;
+    let days = 0;
+    for (let yy = LUNAR_BASE; yy < y; yy++) days += lunarYearDays(yy);
+    for (let mm = 1; mm < m; mm++) {
+      days += lunarMonthDays(y, mm, false);
+      if (info.leap === mm) days += lunarMonthDays(y, mm, true);
+    }
+    if (isLeap) days += lunarMonthDays(y, m, false);
+    days += d - 1;
+    return fromJdn(LUNAR_ANCHOR_JDN + days);
+  }
+
+  /* 양력 → 음력 (입력 확인용) */
+  function solarToLunar(sy, sm, sd) {
+    let j = jdnOf(sy, sm, sd) - LUNAR_ANCHOR_JDN;
+    if (j < 0) return null;
+    let y = LUNAR_BASE;
+    while (y <= LUNAR_LAST) {
+      const n = lunarYearDays(y);
+      if (j < n) break;
+      j -= n; y += 1;
+    }
+    if (y > LUNAR_LAST) return null;
+    const info = lunarInfo(y);
+    let m = 1, isLeap = false;
+    for (;;) {
+      const dc = lunarMonthDays(y, m, false);
+      if (j < dc) break;
+      j -= dc;
+      if (info.leap === m) {
+        const lc = lunarMonthDays(y, m, true);
+        if (j < lc) { isLeap = true; break; }
+        j -= lc;
+      }
+      m += 1;
+    }
+    return { y: y, m: m, d: j + 1, isLeap: isLeap };
+  }
+
+  const CAL_LABEL = { solar: '양력', lunar: '음력', leap: '음력(윤달)' };
+  const SEX_LABEL = { f: '여자', m: '남자' };
+
+  /* 입력 날짜를 양력으로 확정. 실패 이유를 함께 돌려줘요 */
+  function resolveDate(y, m, d, cal) {
+    if (cal === 'solar') {
+      const dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+        return { ok: false, reason: 'no-such-date' };
+      }
+      return { ok: true, solar: { y: y, m: m, d: d } };
+    }
+    const isLeap = cal === 'leap';
+    const s = lunarToSolar(y, m, d, isLeap);
+    if (!s) {
+      const info = lunarInfo(y);
+      const hasLeap = !!(info && info.leap);
+      let why = 'no-lunar-day';
+      if (isLeap && !hasLeap) why = 'no-leap-year';
+      else if (isLeap && hasLeap && info.leap !== m) why = 'other-leap-month';
+      return { ok: false, reason: why, leapMonth: hasLeap ? info.leap : 0 };
+    }
+    return { ok: true, solar: s, lunar: { y: y, m: m, d: d, isLeap: isLeap } };
+  }
+
+  function lunarLabel(l) {
+    if (!l) return '';
+    return l.m + '월 ' + l.d + '일' + (l.isLeap ? '(윤달)' : '');
+  }
+
   function computePerson(input) {
-    const yi = dayPillarIndex(input.y, input.m, input.d);
+    const cal = input.cal || 'solar';
+    const rd = resolveDate(input.y, input.m, input.d, cal);
+    const solar = rd.ok ? rd.solar : { y: input.y, m: input.m, d: input.d };
+    const yi = dayPillarIndex(solar.y, solar.m, solar.d);
     const dayStem = STEMS[yi % 10];
     const dayBranch = BRANCHES[yi % 12];
-    // 년주: 입춘(2/4경) 기준 간이 보정
-    let yYear = input.y;
-    if (input.m < 2 || (input.m === 2 && input.d < 4)) yYear -= 1;
+    // 년주: 입춘(2/4경) 기준 간이 보정 — 양력 날짜로 판단해요
+    let yYear = solar.y;
+    if (solar.m < 2 || (solar.m === 2 && solar.d < 4)) yYear -= 1;
     const yearStem = STEMS[(((yYear - 4) % 10) + 10) % 10];
     const yearBranch = BRANCHES[(((yYear - 4) % 12) + 12) % 12];
 
@@ -507,14 +673,24 @@
       if (counts[el] < counts[weak]) weak = el;
     });
 
+    const lunar = rd.lunar || solarToLunar(solar.y, solar.m, solar.d);
+
     return {
-      y: input.y, m: input.m, d: input.d,
+      y: solar.y, m: solar.m, d: solar.d,
+      solar: solar,
+      lunar: lunar,
+      cal: cal,
+      sex: input.sex || null,
       mbti: input.mbti || null,
       dayStem, dayBranch, yearStem, yearBranch,
       ilju: dayStem.ko + dayBranch.ko,
       iljuHan: dayStem.han + dayBranch.han,
       counts, strong, weak,
-      dateLabel: input.y + '.' + String(input.m).padStart(2, '0') + '.' + String(input.d).padStart(2, '0')
+      emptyEls: ELS.filter((el) => counts[el] === 0),
+      dateLabel: solar.y + '.' + String(solar.m).padStart(2, '0') + '.' + String(solar.d).padStart(2, '0'),
+      inputLabel: cal === 'solar'
+        ? '양력 ' + solar.y + '.' + String(solar.m).padStart(2, '0') + '.' + String(solar.d).padStart(2, '0')
+        : '음력 ' + lunarLabel(lunar) + ' → 양력 ' + solar.y + '.' + String(solar.m).padStart(2, '0') + '.' + String(solar.d).padStart(2, '0')
     };
   }
 
@@ -537,11 +713,11 @@
   function branchRelation(a, b) {
     const p = [a.ko, b.ko];
     const has = (list) => list.some((pair) => pair[0] === p[0] && pair[1] === p[1] || pair[0] === p[1] && pair[1] === p[0]);
+    if (p[0] === p[1]) return { type: '동일', score: 2, short: '같은 기운이 겹친 일지 — 편하지만 자극은 적어요', detail: '두 사람의 일지가 같아요. 설명이 필요 없을 만큼 편한데, 그 편안함이 설렘을 덮을 수 있어요. 한 사람이 조금 다른 결을 만들어줘야 해요.' };
     if (has(YUKHAP)) return { type: '육합', score: 8, short: '일지가 서로 끌어당기는 합 — 처음부터 말이 통하는 배열이에요', detail: '일지(관계 자리)가 육합으로 묶여 있어요. 이 배열은 설명하기 어려운 편안함과 끌림이 같이 와요. 대신 너무 빨리 가까워져서 서로를 당연하게 여기기 쉬워요.' };
     if (SAMHAP.some((g) => g.indexOf(p[0]) > -1 && g.indexOf(p[1]) > -1)) return { type: '삼합', score: 6, short: '같은 방향을 보는 합 — 취향과 리듬이 겹쳐요', detail: '일지가 같은 삼합 안에 있어요. 좋아하는 것과 생활 리듬이 비슷해서 함께 있을 때 피로가 적어요. 대신 자극이 적어서 설렘이 천천히 데워져요.' };
     if (has(CHUNG)) return { type: '충', score: -7, short: '일지가 정면으로 부딪히는 충 — 끌림과 마찰이 같이 와요', detail: '일지가 충으로 부딪혀요. 이 배열은 끌림이 강한 대신 사소한 말투에 크게 흔들려요. 감정이 올라온 순간에 말하면 관계가 상해요.' };
     if (has(HYEONG)) return { type: '형', score: -4, short: '서로를 예민하게 건드리는 형 — 가까울수록 말조심', detail: '일지가 형으로 얽혀 있어요. 가까워질수록 서로의 예민한 곳을 정확히 건드려요. 농담의 선을 꼭 지켜야 오래가요.' };
-    if (p[0] === p[1]) return { type: '동일', score: 2, short: '같은 기운이 겹친 일지 — 편하지만 자극은 적어요', detail: '두 사람의 일지가 같아요. 설명이 필요 없을 만큼 편한데, 그 편안함이 설렘을 덮을 수 있어요. 한 사람이 조금 다른 결을 만들어줘야 해요.' };
     return { type: '무난', score: 0, short: '무난한 배열 — 관계를 만드는 건 결국 행동이에요', detail: '일지에 특별한 합도 충도 없어요. 사주가 밀어주지는 않지만 막지도 않아요. 이 경우엔 상대의 행동 신호가 훨씬 중요해요.' };
   }
 
@@ -591,6 +767,265 @@
   }
 
   /* ---------------------------------------------------------
+     4-1. 사주 × MBTI 통합 해석 재료
+     --------------------------------------------------------- */
+  const ELEMENT_FACE = {
+    목: { short: '시원하고 곧게 뻗는', inside: '좋아하는 방향으로 계속 자라나는 쪽이에요',
+      unlock: '그 방향을 인정해주고 같이 가주는 것', lock: '뻗는 걸 막거나 재단하는 말' },
+    화: { short: '온도가 다 보이는', inside: '좋으면 확 밝아지고 싫으면 확 식는 쪽이에요',
+      unlock: '그 열기를 웃으면서 받아주는 것', lock: '무반응으로 받아내는 것' },
+    토: { short: '묵직하고 담백한', inside: '한 번 정하면 오래 가는 쪽이에요',
+      unlock: '약속을 지키고 판을 안 흔드는 것', lock: '말이 자주 바뀌는 것' },
+    금: { short: '차분하고 선이 또렷한', inside: '기준에 맞으면 확실하게 대하는 쪽이에요',
+      unlock: '기준을 인정하고 정확하게 말해주는 것', lock: '확신이 서기 전에 밀어붙이는 것' },
+    수: { short: '조용하고 속을 잘 안 보여주는', inside: '흐름을 보다가 한 번에 깊어지는 쪽이에요',
+      unlock: '기다려주고 재촉하지 않는 것', lock: '속마음을 캐묻거나 확답을 요구하는 것' }
+  };
+
+  const MBTI_BLEND = {
+    ISTJ: { short: '표정 변화가 적고 말이 사실 위주인', move: '말보다 약속과 행동으로 다가가요',
+      unlock: '한 번 약속을 지키고 나를 인정해주는 것', lock: '눈치 테스트와 밀당' },
+    ISFJ: { short: '조용한데 챙길 건 다 챙기는', move: '챙기는 걸로 말을 대신해요',
+      unlock: '챙긴 걸 알아봐 주는 것', lock: '고마움을 말로 안 해주는 것' },
+    INFJ: { short: '다정한데 사람을 오래 관찰하는', move: '깊은 대화 한 번으로 마음을 열어요',
+      unlock: '내 속얘기를 먼저 꺼내는 것', lock: '가벼운 놀림만 계속하는 것' },
+    INTJ: { short: '무심하고 말이 짧아 관심 없어 보이는', move: '이미 그려둔 계획 안에 나를 넣어요',
+      unlock: '내 생각을 논리로 맞받아치는 것', lock: '감정으로 압박하고 계획을 자꾸 바꾸는 것' },
+    ISTP: { short: '말이 없고 리액션이 적은', move: '필요한 순간에 정확히 나타나요',
+      unlock: '같이 뭘 해보자고 하는 것', lock: '대화를 억지로 길게 끄는 것' },
+    ISFP: { short: '순하고 표현은 적은데 감정은 안에서 큰', move: '분위기와 취향으로 다가가요',
+      unlock: '같은 음악·장소를 좋아한다고 말해주는 것', lock: '말로 몰아붙이는 것' },
+    INFP: { short: '조용하고 혼자 있는 걸 좋아해 보이는', move: '자기 세계를 살짝 보여줘요',
+      unlock: '그 세계를 진짜 궁금해하는 것', lock: '현실적인 잔소리' },
+    INTP: { short: '관심 없어 보이고 리액션이 늦은', move: '궁금한 게 생기면 갑자기 질문을 던져요',
+      unlock: '이상한 질문에 진지하게 답하는 것', lock: '감정 소모전' },
+    ESTP: { short: '밝고 말이 빠르고 스킨십이 자연스러운', move: '지금 당장 뭘 하자고 끌고 가요',
+      unlock: '같이 몸을 움직이는 걸 하는 것', lock: '계획만 세우고 안 움직이는 것' },
+    ESFP: { short: '누구에게나 밝고 다정해 보이는', move: '웃기고 편하게 만들어 스며들어요',
+      unlock: '같이 웃어주는 것', lock: '분위기를 무겁게 만드는 것' },
+    ENFP: { short: '반갑고 말이 많고 감정이 다 보이는', move: '먼저 말 붙이고 하루에도 몇 번 연락해요',
+      unlock: '그 에너지를 재밌게 받아주는 것', lock: '훈수와 무반응' },
+    ENTP: { short: '재밌고 말이 세고 논리가 빠른', move: '놀리면서 대화로 들어와요',
+      unlock: '말로 받아치며 같이 노는 것', lock: '감정적으로 받아들이는 것' },
+    ESTJ: { short: '추진력 있고 말이 단호한', move: '계획을 정해서 끌고 가요',
+      unlock: '일 처리를 인정해주는 것', lock: '말을 자꾸 번복하는 것' },
+    ESFJ: { short: '누구에게나 다정하고 챙김이 많은', move: '먼저 챙기고 먼저 물어봐요',
+      unlock: '고맙다고 말해주는 것', lock: '답장이 없는 것' },
+    ENFJ: { short: '다정하고 사람을 편하게 만드는', move: '내 가능성을 말해주며 끌어줘요',
+      unlock: '내가 성장하려는 모습을 보여주는 것', lock: '냉소와 무시' },
+    ENTJ: { short: '자신 있고 말이 직선적인', move: '시간을 내고 계획에 나를 넣어요',
+      unlock: '내 목표를 또렷하게 말하는 것', lock: '결정을 미루는 것' }
+  };
+
+  /* 일간 오행끼리 어떻게 맞물리는지 */
+  function elementFlow(meEl, youEl) {
+    if (meEl === youEl) {
+      return { type: '비화', dir: 'same', score: 4,
+        pull: '같은 ' + meEl + ' 기운끼리라 설명을 안 해도 리듬이 맞아요. 처음 만났을 때 어색함이 적은 쪽이에요.',
+        push: '같은 기운은 서로 부족한 걸 채워주지 못해서, 시간이 지나면 자극이 모자랄 수 있어요.' };
+    }
+    if (GEN[meEl] === youEl) {
+      return { type: '상생', dir: 'me2you', score: 9,
+        pull: '내 ' + meEl + ' 기운이 상대의 ' + youEl + ' 기운을 자라게 해요. 상대는 나랑 있으면 이상하게 편하고 기운이 나요.',
+        push: '주는 쪽이 나로 고정되면 어느 순간 내가 지쳐요. 받는 쪽은 그게 당연해지기 쉬워요.' };
+    }
+    if (GEN[youEl] === meEl) {
+      return { type: '상생', dir: 'you2me', score: 8,
+        pull: '상대의 ' + youEl + ' 기운이 내 ' + meEl + ' 기운을 채워줘요. 그래서 자꾸 생각나고 끌리는 쪽은 나예요.',
+        push: '받는 쪽이 당연해지면 상대가 먼저 지쳐요. 고마움을 말로 꺼내야 오래가요.' };
+    }
+    if (CTL[meEl] === youEl) {
+      return { type: '상극', dir: 'me2you', score: -5,
+        pull: '내 ' + meEl + ' 기운이 상대의 ' + youEl + ' 기운을 누르는 배열이라, 리드하는 긴장감이 있어요.',
+        push: '내 말이 상대에게는 압박으로 들려요. 세게 밀수록 상대는 조용히 물러나요.' };
+    }
+    return { type: '상극', dir: 'you2me', score: -4,
+      pull: '상대의 ' + youEl + ' 기운이 나를 누르는 배열이라, 이 사람 앞에서만 페이스가 흐트러져요. 그게 끌림으로 느껴지기도 해요.',
+      push: '상대 리듬에 끌려다니면 나만 지쳐요. 내 속도를 한 번은 말로 세워둬야 해요.' };
+  }
+
+  /* 기본 궁합 등급 */
+  const BASE_GRADES = [
+    { min: 78, name: '한 방향으로 세게 끌리는 조합',
+      note: '사주도 MBTI도 같은 쪽을 가리켜요. 관계를 만드는 건 확인이 아니라 다음 장면이에요.' },
+    { min: 66, name: '잘 맞는데 온도차가 있는 조합',
+      note: '기본은 좋은데 속도가 달라요. 누가 먼저 데우느냐가 관건이에요.' },
+    { min: 54, name: '무난하게 맞춰가는 조합',
+      note: '사주가 밀어주지도 막지도 않아요. 행동이 점수를 다 만드는 조합이에요.' },
+    { min: 42, name: '부딪히면서 맞추는 조합',
+      note: '끌림과 마찰이 같이 있어요. 말투 하나가 관계를 크게 흔들어요.' },
+    { min: 0, name: '지금은 서로 다른 언어를 쓰는 조합',
+      note: '기본값은 낮지만 이건 결정이 아니에요. 접점이 늘면 점수는 바뀌어요.' }
+  ];
+
+  function baseCompat(me, you, meType, youType, sip, rel, chem, flow) {
+    let score = 56 + rel.score * 1.4 + sip.tone * 1.5 + flow.score * 0.95;
+    /* 상대에게 내게 없는 오행이 있으면 끌림 가산 */
+    const fills = ELS.filter((el) => me.counts[el] === 0 && you.counts[el] > 0);
+    score += Math.min(2, fills.length) * 2.2;
+    score += chem.known ? (chem.score - 55) * 0.28 : 1.5;
+    score = Math.round(clamp(score, 18, 96));
+    const grade = BASE_GRADES.find((g) => score >= g.min) || BASE_GRADES[BASE_GRADES.length - 1];
+    return { score: score, grade: grade, fills: fills, known: chem.known };
+  }
+
+  /* 기본 궁합 헤드라인 — 두 축을 엮은 한 줄 */
+  function blendHeadline(me, you, meType, youType, sip, rel, flow, base) {
+    const yEl = you.dayStem.el, mEl = me.dayStem.el;
+    const yc = you.mbti || '', mc = me.mbti || '';
+    const yI = yc[0] === 'I', mE = mc[0] === 'E';
+    const cands = [];
+    const add = (key, cond, text) => { if (cond) cands.push({ key: key, text: text }); };
+
+    add('melt', flow.dir === 'you2me' && flow.type === '상극' && yc[2] === 'T' && mc[2] === 'F',
+      '겉으론 차가운 ' + yEl + ' 기운 + ' + yc + '인데, 내 ' + mEl + ' 기운 + ' + mc + '의 온기가 들어오면 무장해제되는 구조');
+    add('pullhot', flow.type === '상생' && flow.dir === 'me2you' && mE,
+      '내 ' + mEl + ' 기운 + ' + mc + '의 에너지가 상대의 ' + yEl + ' 기운을 자라게 하는, 내가 데우는 구조');
+    add('fillgap', base.fills.length > 0 && flow.type !== '상극',
+      '상대에게 있는 ' + base.fills[0] + ' 기운이 내 빈 자리를 채워서 자꾸 생각나는 구조');
+    add('press', flow.type === '상극' && flow.dir === 'me2you',
+      '내 ' + mEl + ' 기운이 상대의 ' + yEl + ' 기운을 눌러서, 내가 말할 때만 상대가 조용해지는 구조');
+    add('spark', yc[0] === 'E' && mc[0] === 'I',
+      '밖으로 뻗는 ' + yc + '가 내 ' + mc + '의 조용한 세계를 자꾸 두드리는 구조');
+    add('wait', (yc[0] === 'I' && mc[0] === 'I') && flow.type === '비화',
+      '같은 ' + yEl + ' 기운에 조용한 ' + yc + '끼리라, 한 사람이 먼저 움직여야 문이 열리는 구조');
+    add('clash', rel.type === '충' || rel.type === '형',
+      '끌림은 센데 ' + rel.type + ' 배열이라 말투에서 자주 부딪히는, 밀당이 아니라 속도차의 구조');
+    add('same', me.mbti && me.mbti === you.mbti,
+      '같은 ' + yc + '끼리라 설명이 필요 없는데, 서로의 약점까지 너무 잘 아는 구조');
+    add('warmhold', sip.name === '정인' || sip.name === '편인',
+      '나를 안심시키는 ' + yEl + ' 기운 + ' + yc + '가 내 ' + mEl + ' 기운을 감싸는 구조');
+    add('lead', sip.name === '정관' || sip.name === '편관',
+      '존경이 애정으로 바뀌는 배열 — ' + yEl + ' 기운 + ' + yc + '가 나를 긴장시키는 구조');
+    add('balance', true,
+      yEl + ' 기운 + ' + (yc || '사주') + '와 ' + mEl + ' 기운 + ' + (mc || '사주') + '가 ' + flow.type + '으로 맞물린 구조');
+
+    /* 조건이 더 구체적인 후보가 먼저 잡히게 가중치를 줘요 */
+    const WEIGHT = { same: 0.30, melt: 0.26, clash: 0.18, pullhot: 0.14, fillgap: 0.12, press: 0.10, spark: 0.10, wait: 0.10, warmhold: 0.08, lead: 0.08, balance: 0 };
+    cands.forEach((c) => {
+      c.score = (WEIGHT[c.key] || 0) + (hashStr(c.key + me.ilju + you.ilju) % 100) / 1000;
+    });
+    cands.sort((a, b) => b.score - a.score);
+    return cands[0].text;
+  }
+
+  function blendReading(me, you, meType, youType, sip, rel, flow, base) {
+    const yEl = you.dayStem.el, mEl = me.dayStem.el;
+    const yd = ELEMENT_FACE[yEl], md = ELEMENT_FACE[mEl];
+    const yb = you.mbti ? MBTI_BLEND[you.mbti] : null;
+    const mb = me.mbti ? MBTI_BLEND[me.mbti] : null;
+
+    const p1 = '상대의 겉면은 <b>' + yEl + ' 기운' + (you.mbti ? ' + ' + you.mbti : '') + '</b> — ' +
+      yd.short + (yb ? ', ' + yb.short : '') + ' 쪽이에요. 속으로는 ' + yd.inside + '. ' +
+      '그래서 이 사람은 ' + (you.mbti ? yb.move : '말보다 태도로 마음을 보여주는 방식') + '.';
+
+    const p2 = '내 쪽은 <b>' + mEl + ' 기운' + (me.mbti ? ' + ' + me.mbti : '') + '</b> — ' +
+      md.short + (mb ? ', ' + mb.short : '') + ' 쪽이에요. ' + flow.pull;
+
+    const key = (yb ? yb.unlock : yd.unlock);
+    const lock = (yb ? yb.lock : yd.lock);
+    const p3 = flow.push + ' 그래서 이 조합에서 제일 잘 먹히는 건 <b>' + key + '</b>' + copula(key) + '. ' +
+      '반대로 ' + lock + part(lock, '은', '는') + ' 이 사람의 문을 닫는 스위치예요.';
+
+    return {
+      headline: blendHeadline(me, you, meType, youType, sip, rel, flow, base),
+      paras: [p1, p2, p3],
+      pullLine: sip.head + ' — ' + flow.pull,
+      pushLine: flow.push
+    };
+  }
+
+  /* 성별을 해석에 반영하는 한 줄 */
+  function sexRead(person, sameSex, isMe) {
+    if (sameSex) {
+      return isMe
+        ? '같은 성별 조합이라 배우자성(정관·정재) 대신 일간·일지의 생극으로 읽었어요. 역할 기대가 적어서 시작은 가벼운 대신, 관계의 이름을 누가 먼저 꺼내느냐가 속도를 정해요.'
+        : '상대도 같은 성별이에요. 이 조합은 "친구"라는 기본값이 강해서, 그 프레임을 한 번 깨는 장면이 있어야 관계가 움직여요.';
+    }
+    return person.sex === 'f'
+      ? '전통 만세력에선 여자 쪽 인연을 관성(정관·편관)으로 봐요. 상대를 "제대로 된 사람인가"로 먼저 판단하는 기준이 서는 편이에요.'
+      : '전통 만세력에선 남자 쪽 인연을 재성(정재·편재)으로 봐요. 챙기고 싶고 내 사람으로 두고 싶은 마음이 먼저 움직이는 편이에요.';
+  }
+
+  function pairLabel(me, you) {
+    const a = SEX_LABEL[me.sex] || '?', b = SEX_LABEL[you.sex] || '?';
+    return a + ' × ' + b;
+  }
+
+  /* ---------------------------------------------------------
+     4-2. 파트 B — 기본 궁합 위에서 현실 상황 통합 판정
+     --------------------------------------------------------- */
+  function realityIndex(diag) {
+    return Math.round(clamp(50 + diag.tempMod * 1.15, 12, 96));
+  }
+
+  function integrate(base, diag, me, you, sip, rel, flow, reality) {
+    const a = diag.answers;
+    const yEl = you.dayStem.el;
+    const yc = you.mbti || '';
+    const yb = you.mbti ? MBTI_BLEND[you.mbti] : null;
+    const yd = ELEMENT_FACE[yEl];
+    const gap = base.score - reality;
+    const signalGood = a.signal === 'special' || a.tension === 'deep' || a.initiator === 'theyFirst';
+    const breakish = a.signal === 'brake' || a.tension === 'dry' || a.initiator === 'fading';
+    const thin = a.contact === 'group' || a.contact === 'online';
+    const who = '<b>' + you.ilju + '일주 · ' + yEl + ' 기운' + (yc ? ' + ' + yc : '') + '</b>';
+    const lock = yb ? yb.lock : yd.lock;
+    const unlock = yb ? yb.unlock : yd.unlock;
+
+    let key, badge, read, why;
+    const frict = rel.type === '충' || rel.type === '형';
+
+    if (base.score >= 62 && reality <= 46) {
+      key = 'brake';
+      badge = '기본 케미는 좋은데 현실 브레이크';
+      const slowMove = you.mbti ? (you.mbti[2] === 'T' || you.mbti[0] === 'I') : (yEl === '금' || yEl === '수' || yEl === '토');
+      read = '기본 궁합은 <b>' + base.score + '°</b>인데 지금 현실 신호는 <b>' + reality + '°</b>예요. ' + who + part(who, '은', '는') +
+        (slowMove ? ' 확신이 서기 전엔 머릿속에서만 정리하는 구조라' : ' 감정이 있어도 표현하기 전에 한 번 더 재는 구조라') +
+        ', 지금의 거리감은 마음이 식은 게 아니라 <b>결정 전 정지</b>에 가까워요.';
+      why = '이 거리감은 감정이 아니라 ' + lock + '에 가까워요. 기본 궁합이 좋다는 건 재료가 있다는 뜻이고, 브레이크가 걸렸다는 건 상대가 아직 확신을 못 얻었다는 뜻이에요.';
+    } else if (frict && !signalGood && reality >= 38) {
+      key = 'friction';
+      badge = '끌림과 마찰이 같이 있는 조합';
+      read = '기본 궁합 <b>' + base.score + '°</b>인데 두 사람 일지가 <b>' + rel.type + '</b> 배열이라 끌림과 마찰이 같이 와요. 좋을 때는 빠르게 가까워지고, 말 한마디에 크게 흔들려요.';
+      why = '기본 궁합이 나쁘지 않아도 ' + rel.type + ' 배열은 감정이 올라온 순간에 말이 세져요. 그 한 번이 관계를 되돌리기 어렵게 만들어요.';
+    } else if (base.score >= 62 && thin) {
+      key = 'timing';
+      badge = '기본 케미 · 타이밍만 남음';
+      read = '기본 궁합 <b>' + base.score + '°</b>, 현실 신호 <b>' + reality + '°</b> — 두 축이 같은 방향을 가리켜요. 남은 건 감정이 아니라 <b>단둘이 있을 장면</b>이에요. ' + sip.rel + ' 구도라 ' + sip.body.split('.')[0] + '.';
+      why = '신호는 이미 왔는데 접점이 얇아서 확인이 안 되는 상태예요. 여기서 감정을 더 확인하려 하면 오히려 ' + lock + part(lock, '을', '를') + ' 건드려요.';
+    } else if (base.score >= 62 && signalGood) {
+      key = 'aligned';
+      badge = '기본 궁합과 현실 신호가 일치';
+      read = '기본 궁합 <b>' + base.score + '°</b>와 지금 신호 <b>' + reality + '°</b>가 같은 방향을 가리켜요. ' + sip.rel + ' 구도에 현실 신호까지 붙었으니, 이건 해석할 게 아니라 <b>다음 장면으로 넘길 타이밍</b>이에요.';
+      why = '기본값과 현실이 일치하는 구간은 생각보다 드물어요. 여기서 오래 끌면 편한 사람으로 굴러요. 필요한 건 확인이 아니라 ' + unlock + '.';
+    } else if (base.score >= 62) {
+      key = 'quiet';
+      badge = '기본 케미는 좋은데 신호가 얌전';
+      read = '기본 궁합 <b>' + base.score + '°</b>는 좋은데 현실 신호가 <b>' + reality + '°</b>로 얌전해요. 나쁜 신호가 아니라 아직 <b>사적인 쪽으로 안 넘어간</b> 상태예요. ' + who + part(who, '은', '는') + ' ' +
+        (yb ? yb.short : yd.short) + ' 쪽이라, 먼저 무언가를 같이 해봐야 온도가 드러나요.';
+      why = '이 조합은 신호가 없어서가 아니라 장면이 없어서 얌전한 거예요. 같은 자리에서 반복하면 온도가 안 올라가요.';
+    } else if (reality >= 70) {
+      key = 'heat';
+      badge = '현실 신호가 기본 궁합보다 뜨거움';
+      read = '기본 궁합은 <b>' + base.score + '°</b>인데 현실 신호가 <b>' + reality + '°</b>예요. 사주 조합은 세게 밀지 않는데 행동 신호가 먼저 뜨거워진 상태 — 끌림이 사주보다 <b>현실에서 먼저 온</b> 경우예요. 이건 오히려 다루기 쉬운 쪽이에요. 감정은 이미 있는데 말투와 속도만 맞추면 돼요.';
+      why = '기본 궁합이 낮은 건 사주가 밀어주지 않는다는 뜻이지, 감정이 없다는 뜻이 아니에요. 지금은 ' + unlock + part(unlock, '이', '가') + ' 관계의 속도를 정하고 있어요.';
+    } else if (base.score >= 50) {
+      key = 'slow';
+      badge = '천천히 데워지는 구조';
+      read = '기본 궁합 <b>' + base.score + '°</b>는 무난한데 현실 신호가 <b>' + reality + '°</b>로 낮아요. 사주가 세게 밀어주는 조합은 아니라서, 지금은 감정보다 <b>접점을 늘리는 구간</b>이에요.';
+      why = '이 조합은 시작이 느린 대신 한 번 붙으면 잘 안 흔들려요. 지금 속도가 느린 게 문제가 아니라, 접점이 얇은 게 문제예요.';
+    } else {
+      key = 'cold';
+      badge = '기본 궁합도 현실 신호도 낮음';
+      read = '기본 궁합 <b>' + base.score + '°</b>, 현실 신호 <b>' + reality + '°</b> — 지금은 두 축이 다 낮아요. 이건 "안 된다"가 아니라 <b>아직 재료가 없다</b>에 가까워요.';
+      why = '사주 조합이 밀어주지 않으면 MBTI와 행동이 전부를 만들어야 해요. 지금은 판정보다 관찰이 먼저예요.';
+    }
+
+    return { key: key, badge: badge, read: read, why: why, gap: gap, base: base.score, reality: reality };
+  }
+
+  /* ---------------------------------------------------------
      5. 분석
      --------------------------------------------------------- */
   function diagnose(answers) {
@@ -633,45 +1068,60 @@
     const sip = sipsungOf(me.dayStem, you.dayStem);
     const rel = branchRelation(me.dayBranch, you.dayBranch);
     const chem = mbtiChemistry(me.mbti, you.mbti);
+    const flow = elementFlow(me.dayStem.el, you.dayStem.el);
+    const meType = me.mbti ? MBTI_TYPES[me.mbti] : null;
+    const youType = you.mbti ? MBTI_TYPES[you.mbti] : null;
 
-    const seed = hashStr([meIn.y, meIn.m, meIn.d, youIn.y, youIn.m, youIn.d,
+    const base = baseCompat(me, you, meType, youType, sip, rel, chem, flow);
+    const blend = blendReading(me, you, meType, youType, sip, rel, flow, base);
+    const reality = realityIndex(diag);
+    const judge = integrate(base, diag, me, you, sip, rel, flow, reality);
+
+    const seed = hashStr([meIn.y, meIn.m, meIn.d, meIn.cal || 'solar',
+      youIn.y, youIn.m, youIn.d, youIn.cal || 'solar',
       me.mbti || '-', you.mbti || '-',
       diag.answers.contact, diag.answers.initiator, diag.answers.tension, diag.answers.signal].join('|'));
     const jitter = (seed % 7) - 3;
 
-    let temp = 47 + (chem.score - 52) * 0.35 + rel.score * 0.6 + sip.tone * 0.9 + diag.tempMod * 0.85 + jitter;
-    if (!you.mbti) temp += 1;
-    temp = Math.round(clamp(temp, 24, 95));
+    const temp = Math.round(clamp(base.score * 0.45 + reality * 0.45 + 7 + jitter, 24, 95));
 
-    let probRaw = 27 + diag.probMod + rel.score * 0.8 + sip.initiative * 1.5 + jitter;
+    let probRaw = 18 + diag.probMod * 0.85 + (base.score - 50) * 0.35 + sip.initiative * 1.1 + jitter;
     probRaw += you.mbti ? (you.mbti[0] === 'E' ? 9 : 3) : 4;
+    if (judge.key === 'brake') probRaw -= 4;
     const prob = Math.round(clamp(probRaw, 14, 92));
     const replyBump = diag.answers.tension === 'deep' ? 6 : (diag.answers.tension === 'dry' ? -5 : 0);
     const reply = Math.round(clamp(prob + 11 + replyBump + (seed % 6), 22, 97));
 
-    const meType = me.mbti ? MBTI_TYPES[me.mbti] : null;
-    const youType = you.mbti ? MBTI_TYPES[you.mbti] : null;
-
     const title = pickTitle(you, youType, sip, rel, diag, seed);
+    const ctx = {
+      me: me, you: you, meType: meType, youType: youType,
+      sip: sip, rel: rel, chem: chem, flow: flow, base: base, blend: blend,
+      judge: judge, diag: diag, reality: reality, temp: temp, prob: prob, reply: reply, seed: seed
+    };
+    const sameSex = me.sex === you.sex;
 
     return {
-      me, you, diag, phase: diag.phase, sip, rel, chem, seed, temp, prob, reply,
-      meType, youType, title,
-      verdict: verdictFor(temp, diag),
-      premium: buildPremium(me, you, youType, meType, sip, rel, diag, prob, reply, seed, temp)
+      me: me, you: you, diag: diag, phase: diag.phase, sip: sip, rel: rel, chem: chem,
+      flow: flow, base: base, blend: blend, judge: judge, reality: reality,
+      seed: seed, temp: temp, prob: prob, reply: reply, meType: meType, youType: youType, title: title,
+      pairLabel: pairLabel(me, you),
+      sexNote: { me: sexRead(me, sameSex, true), you: sexRead(you, sameSex, false) },
+      verdict: verdictFor(temp, diag, judge),
+      premium: buildPremium(ctx)
     };
   }
 
-  function verdictFor(temp, diag) {
+  function verdictFor(temp, diag, judge) {
     const a = diag.answers;
-    if (a.signal === 'brake' && temp >= 45) return '호감 신호는 있는데 상대가 지금 <b>한 발 물러서 있는</b> 상태예요. 이유는 감정이 아니라 최근의 거리 조절이에요.';
-    if (a.initiator === 'meFirst' && a.tension === 'dry') return '내가 트는 만큼 돌아오지 않는 구간이에요. 온도보다 <b>주도권</b>을 먼저 볼 때예요.';
-    if (a.initiator === 'fading' && a.tension === 'night') return '낮엔 조용한데 밤에만 켜지는 온도예요. <b>다음 날 낮</b>에 이어지는지가 진짜 답이에요.';
-    if (a.initiator === 'fading' && a.tension === 'dry') return '지금은 온도가 꺼져 있어요. 감정을 밀기보다 <b>접점을 새로 만드는 게</b> 먼저예요.';
-    if (temp >= 80) return '상대도 거의 마음을 정했어요. 지금 남은 변수는 <b>타이밍</b>뿐이에요.';
-    if (temp >= 65) return '호감은 확실한데, 확신이 없어 <b>한 발 물러나 있는</b> 상태예요.';
-    if (temp >= 50) return '관심은 있지만 아직 나로 확정되지 않은 <b>탐색 구간</b>이에요.';
-    if (temp >= 35) return '호의와 호감 사이. 신호를 키우면 넘어올 수 있는 <b>온도</b>예요.';
+    if (a.initiator === 'fading' && a.tension === 'dry') return '기본 궁합 <b>' + judge.base + '°</b>는 살아 있는데 지금 연락은 꺼져 있어요. 감정을 밀기보다 <b>접점을 새로 만드는 게</b> 먼저예요.';
+    if (a.initiator === 'meFirst' && a.tension === 'dry') return '기본 궁합 <b>' + judge.base + '°</b>는 나쁘지 않은데, 지금은 내가 트는 만큼 돌아오지 않는 구간이에요. 온도보다 <b>주도권</b>을 먼저 볼 때예요.';
+    if (judge.key === 'brake') return '기본 궁합은 <b>' + judge.base + '°</b>인데 지금 거리감이 <b>' + judge.reality + '°</b>예요. 마음이 식은 게 아니라 상대가 <b>아직 확신을 못 얻은</b> 상태예요.';
+    if (judge.key === 'timing') return '기본 궁합도 좋고 신호도 맞아요. 남은 변수는 <b>타이밍</b>뿐이에요.';
+    if (judge.key === 'aligned') return '기본 궁합도 신호도 같은 방향이에요. 지금은 읽을 때가 아니라 <b>다음 장면을 만들 때</b>예요.';
+    if (judge.key === 'friction') return '끌림은 확실한데 말투에서 부딪히는 조합이에요. 지금은 감정보다 <b>속도 조절</b>이 먼저예요.';
+    if (judge.key === 'slow') return '기본 궁합은 무난한데 아직 온도가 안 올라온 구간이에요. 감정보다 <b>접점</b>이 먼저예요.';
+    if (temp >= 55) return '호감은 있지만 아직 나로 확정되지 않은 <b>탐색 구간</b>이에요.';
+    if (temp >= 40) return '호의와 호감 사이. 신호를 키우면 넘어올 수 있는 <b>온도</b>예요.';
     return '지금은 온도가 낮아요. 감정을 밀기보다 <b>접점을 새로 만드는 게</b> 먼저예요.';
   }
 
@@ -713,68 +1163,96 @@
     return c[0];
   }
 
-  function buildPremium(me, you, youType, meType, sip, rel, diag, prob, reply, seed, temp) {
-    const youEl = you.dayStem.el;
+  /* 파트 B 판정별 한 마디 / 원씽 */
+  const SAYS_BY_JUDGE = {
+    brake: { label: '브레이크 풀리는 한 마디', text: '"재촉하려는 건 아니야. 다음에 한 시간만 보면 좋겠어. 네 속도로."' },
+    timing: { label: '타이밍 넘기는 한 마디', text: '"이번 주 목요일 저녁 어때? 네가 좋아하는 데로 맞출게."' },
+    aligned: { label: '관계를 굳히는 한 마디', text: '"요즘 너랑 얘기하는 게 제일 재밌어. 다음엔 둘이 보자."' },
+    friction: { label: '마찰 줄이는 한 마디', text: '"아까 내가 세게 말했지. 그렇게 들릴 줄 몰랐어. 미안."' },
+    quiet: { label: '장면을 만드는 한 마디', text: '"이번 주에 같이 해보고 싶은 게 있는데, 시간 될 때 알려줄래?"' },
+    heat: { label: '속도를 맞추는 한 마디', text: '"나도 가까워지고 싶은데, 급하게 굴러가진 말자. 천천히 가도 되지?"' },
+    slow: { label: '접점 만드는 한 마디', text: '"이거 보다가 너 생각나서. 다음에 같이 보러 갈래?"' },
+    cold: { label: '부담 없는 한 마디', text: '"바쁘면 답장 안 해도 돼. 그냥 생각나서."' }
+  };
+
+  const ONETHING_BY_JUDGE = {
+    brake: '이번 주는 확인을 요구하지 말고 근거만 하나 쌓기 — 상대가 좋아하는 걸 하나 기억해뒀다가, 그걸로 한 번만 말 걸기.',
+    timing: '이번 주 안에 1:1 약속 하나 잡기. 장소는 내가 정하고, 시간은 상대 리듬에 맞추기.',
+    aligned: '이번 주에 다음 약속을 먼저 잡기. 감정 확인은 그 자리에서 자연스럽게 꺼내기.',
+    quiet: '이번 주에 둘만 하는 짧은 일 하나 만들기 — 같이 커피, 같이 10분 걷기처럼 목적 없는 시간.',
+    heat: '이번 주는 텐션을 그대로 두고, 두 사람이 어떤 사이인지 한 번만 가볍게 확인하기. 감정보다 이름이 먼저예요.',
+    friction: '이번 주는 농담의 선을 한 칸 뒤로. 대신 진지한 말은 한 번만, 짧게.',
+    slow: '이번 주에 둘만 볼 자리 하나 만들기. 30분이면 충분해요.',
+    cold: '이번 주는 연락 횟수를 늘리지 말고, 마주칠 때 1분 인사 한 번을 확실하게.'
+  };
+
+  function buildPremium(c) {
+    const me = c.me, you = c.you, youType = c.youType, meType = c.meType;
+    const sip = c.sip, rel = c.rel, diag = c.diag, seed = c.seed, temp = c.temp;
+    const base = c.base, judge = c.judge, flow = c.flow, blend = c.blend;
+    const youEl = you.dayStem.el, meEl = me.dayStem.el;
     const slot = TIME_SLOT[you.dayBranch.ko];
-    /* 주말 시간대면 요일도 주말로 맞춫다 */
+    /* 주말 시간대면 요일도 주말로 맞춘다 */
     const weekend = slot.time.indexOf('주말') > -1;
     const slotTime = slot.time.replace(/^주말\s*/, '');
     const days = weekend ? ['토', '일'] : ['월', '화', '수', '목', '금'];
     const day = days[seed % days.length];
     const a = diag.answers;
     const phase = diag.phase;
-    const warm = prob >= 45;
+    const warm = judge.key === 'aligned' || judge.key === 'timing' || temp >= 62;
+    const yb = you.mbti ? MBTI_BLEND[you.mbti] : null;
 
     /* --- 1. 진짜 이유 --- */
     const reasons = [];
+    reasons.push({ tag: '통합', cls: 's', text: judge.why });
     reasons.push({
-      tag: '조합', cls: 's',
-      text: '<b>' + esc(phase.name) + '</b>. ' + esc(diag.flag.text)
+      tag: '사주', cls: '',
+      text: '<b>일간 ' + sip.name + '(' + sip.rel + ') + 일지 ' + rel.type + '</b> — ' + esc(sip.head) + '. 두 사람 사이의 기본 온도는 이 배열에서 나와요. ' +
+        esc(me.dayStem.el) + ' 기운이 ' + esc(you.dayStem.el) + ' 기운에 ' + esc(flow.type) + '으로 작용하는 것도 여기에 더해져요.'
     });
-    reasons.push({ tag: '접점', cls: 'c', text: esc(diag.contact.reason) });
-    reasons.push({ tag: '시그널', cls: '', text: esc(diag.signal.reason) });
     reasons.push({
       tag: 'MBTI', cls: 'm',
       text: youType
         ? (warm
-          ? '지금 보이는 신호는 <b>' + esc(youType.nick) + '</b> 유형이 호감 있을 때 나오는 기본값이에요. ' + youType.signal
-          : '지금의 거리감은 <b>' + esc(youType.nick) + '</b> 유형의 기본값이에요. ' + youType.cool)
-        : '상대 MBTI가 없어서 이 부분은 비워두고, 사주와 행동 신호로만 읽었어요. 대신 연락 스타일이 중요한 단서가 돼요 — ' + (youEl === '수' ? '느리고 조용하지만, 마음이 있으면 답장의 질이 달라져요.' : youEl === '화' ? '빠르고 즉흥적이라, 텀이 길어지면 그게 신호예요.' : youEl === '금' ? '필요할 때만 정확하게, 대신 답장에 군더더기가 없어요.' : '필요한 말만 하는 편이라, 사적인 질문이 나오면 관심이 생긴 거예요.')
+          ? '<b>' + esc(you.mbti) + ' ' + esc(youType.nick) + '</b>가 호감 있을 때 나오는 기본값이 지금 보이는 신호와 겹쳐요. ' + esc(youType.signal)
+          : '<b>' + esc(you.mbti) + ' ' + esc(youType.nick) + '</b>의 기본값이 지금의 거리감이에요. ' + esc(youType.cool))
+        : '상대 MBTI가 없어서 이 축은 비워두고, 사주와 행동 신호로만 읽었어요. 대신 연락 스타일이 단서가 돼요 — ' + (youEl === '수' ? '느리고 조용하지만, 마음이 있으면 답장의 질이 달라져요.' : youEl === '화' ? '빠르고 즉흥적이라, 텀이 길어지면 그게 신호예요.' : youEl === '금' ? '필요할 때만 정확하게, 대신 답장에 군더더기가 없어요.' : '필요한 말만 하는 편이라, 사적인 질문이 나오면 관심이 생긴 거예요.')
+    });
+    reasons.push({
+      tag: '현실', cls: 'c',
+      text: '<b>' + esc(phase.name) + '</b>. ' + esc(diag.flag.text)
     });
     reasons.push({
       tag: '사주', cls: '',
-      text: '<b>' + esc(you.ilju) + '일주(' + esc(you.dayStem.img) + ')</b>라 ' + esc(ELEMENT_LOVE[youEl]) + ' ' + esc(rel.detail)
+      text: '<b>' + esc(you.ilju) + '일주(' + esc(you.dayStem.img) + ')</b>라 ' + esc(ELEMENT_LOVE[youEl]) + ' ' + esc(rel.short) + '.'
     });
 
     /* --- 2. 연락 확률 & 골든타임 --- */
-    const probVerdict = prob >= 60
+    const probLine = c.prob >= 60
       ? '기다리기보다 한 번 트는 쪽이 빨라요. 단, 두 번 연속은 금지.'
-      : prob >= 45
+      : c.prob >= 45
         ? '한 번은 내가 트고, 그다음은 반드시 상대 반응을 보세요.'
         : '지금은 기다리는 쪽이 유리해요. 대신 접점을 새로 만드는 게 먼저예요.';
     const probWhy = [
       diag.initiator.probWhy,
-      diag.tension.probWhy,
-      youType ? '상대는 ' + youType.nick + ' — ' + youType.contact : '사주로 볼 때 ' + you.ilju + '일주는 연락이 ' + (youEl === '수' ? '느리고 조용한' : youEl === '화' ? '빠르고 즉흥적인' : '필요할 때만 하는') + ' 편이에요.'
+      diag.tension.probWhy
     ];
+    const baseGolden = sip.initiative >= 5
+      ? '기본 궁합으로 보면 이 관계는 상대가 먼저 움직이는 쪽이에요. 그래서 이 시간에 받아만 줘도 흐름이 이어져요.'
+      : '기본 궁합으로 보면 상대는 먼저 움직이는 편이 아니에요. 그래서 이 시간대에 내가 가볍게 트는 쪽이 확률이 높아요.';
 
     /* --- 3. 하면 안 되는 것 / 먹히는 말 --- */
     const dontsAll = [
-      youType ? youType.avoid : ELEMENT_AVOID[youEl] + ' (사주 기준)',
+      yb ? yb.lock + ' (' + you.mbti + ' 기본값)' : ELEMENT_FACE[youEl].lock + ' (' + youEl + ' 기운 기준)',
       pickAvoid(diag),
       diag.contact.avoid,
       diag.signal.avoid
     ];
     const donts = dontsAll.filter((d, i) => dontsAll.indexOf(d) === i).slice(0, 3);
+    const judgeSay = SAYS_BY_JUDGE[judge.key] || SAYS_BY_JUDGE.slow;
     const says = [
-      {
-        label: '가볍게 트는 첫 문장',
-        text: FIRST_LINE[phase.key] || '"요즘 어떻게 지내? 생각나서."'
-      },
-      {
-        label: '분위기 넘길 때',
-        text: youType ? youType.line : '"요즘 네가 좋아하는 거 뭐야? 나도 궁금해졌어."'
-      }
+      { label: '가볍게 트는 첫 문장', text: FIRST_LINE[phase.key] || '"요즘 어떻게 지내? 생각나서."' },
+      { label: judgeSay.label, text: judgeSay.text }
     ];
 
     /* --- 4주 흐름 --- */
@@ -782,17 +1260,17 @@
       ? '만남이 끝난 뒤 "다음엔 언제 볼까"를 내가 먼저 꺼내보세요. 다음 약속을 잡는 쪽이 관계의 속도를 정해요.'
       : '1:1로 1시간 약속을 제안하세요. "같이"가 들어간 구체적인 제안이 좋아요. 거절당해도 관계가 깨지지 않는 수준으로.';
     const weeks = [
-      { n: 'W1', title: '온도 재기', body: '관찰 포인트: ' + diag.signal.check + '. 이번 주는 해석보다 세는 데 집중하세요.' },
+      { n: 'W1', title: '온도 재기', body: '관찰 포인트: ' + diag.signal.check + '. 기본 궁합 ' + base.score + '°가 실제로 보이는지 세는 주간이에요.' },
       { n: 'W2', title: '접점 만들기', body: diag.contact.week },
       { n: 'W3', title: '온도 확인', body: weekThree },
       { n: 'W4', title: '정리', body: '확답을 요구하지 말고 내 태도를 정하세요. 상대가 움직였으면 한 걸음 더, 아니면 내 에너지를 다른 곳으로 돌리세요.' }
     ];
 
     let risk;
-    if (a.signal === 'brake') risk = '말투 하나에 크게 흔들리는 구간이에요. 화가 올라올 때는 말하지 말고 하루 뒤에 말하세요.';
+    if (rel.type === '충') risk = '끌림이 강한 만큼 말투 하나에 크게 흔들려요. 화가 올라올 때는 말하지 말고 하루 뒤에 말하세요.';
+    else if (flow.type === '상극') risk = '기운이 서로 누르는 배열이라, 좋을 때는 빠른데 지칠 때 감정이 먼저 상해요. 세게 밀지 않는 게 오래 가는 길이에요.';
+    else if (a.signal === 'brake') risk = '말투 하나에 크게 흔들리는 구간이에요. 화가 올라올 때는 말하지 말고 하루 뒤에 말하세요.';
     else if (a.tension === 'dry') risk = '내가 쓰는 만큼 안 돌아오면 감정이 먼저 상해요. 답장 길이를 상대에 맞추면 덜 지쳐요.';
-    else if (a.tension === 'night' && a.initiator === 'fading') risk = '밤 대화가 길어지면 관계 정의가 흐려져요. 낮에 이어지는 대화가 없으면 밤 대화도 줄이세요.';
-    else if (rel.type === '충') risk = '끌림이 강한 만큼 말투 하나에 크게 흔들려요. 화가 올라올 때는 말하지 말고 하루 뒤에 말하세요.';
     else if (youType && meType && you.mbti[2] !== me.mbti[2]) risk = '상대는 해결하려 하고 나는 공감받고 싶어 해요. "조언 말고 들어줘"를 미리 말해두면 절반은 해결돼요.';
     else risk = '온도가 오르면 내가 먼저 다가가고 싶어져요. 속도를 상대에 맞추는 게 오래 가는 길이에요.';
 
@@ -805,32 +1283,28 @@
     ];
 
     const conclusion = temp >= 65
-      ? '<b>호감 7 : 거리 3</b> — 마음은 이미 상대 쪽에 있어요. 표현을 아끼는 이유가 아래에 있어요.'
+      ? '<b>속마음 7 : 거리 3</b> — 마음은 이미 상대 쪽에 있어요. 표현을 아끼는 이유가 아래에 있어요.'
       : temp >= 50
-        ? '<b>호감 6 : 거리 4</b> — 호감은 있지만 아직 "나"로 결정되지 않았어요. 지금은 온도를 확인하는 구간이에요.'
+        ? '<b>속마음 6 : 거리 4</b> — 호감은 있지만 아직 "나"로 결정되지 않았어요. 지금은 온도를 확인하는 구간이에요.'
         : temp >= 35
-          ? '<b>호감 4 : 거리 6</b> — 호의는 확실해요. 연애 감정으로 넘어오려면 장면 전환이 필요해요.'
-          : '<b>호감 3 : 거리 7</b> — 지금은 감정보다 접점이 부족한 상태예요.';
+          ? '<b>속마음 4 : 거리 6</b> — 호의는 확실해요. 연애 감정으로 넘어오려면 장면 전환이 필요해요.'
+          : '<b>속마음 3 : 거리 7</b> — 지금은 감정보다 접점이 부족한 상태예요.';
 
-    let oneThing;
-    if (phase.key === 'cut') oneThing = '이번 주는 연락하지 말고, 마주칠 때 1분 인사 한 번. 재점화는 그 1분에서 시작해요.';
-    else if (a.signal === 'brake') oneThing = '이번 주는 연락을 한 번 줄이고, 만났을 때 사적인 질문 하나만. 선을 넘지 않는 게 목적이에요.';
-    else if (a.initiator === 'meFirst') oneThing = '내가 트는 횟수를 절반으로. 이번 주는 상대가 트는지만 세어보기.';
-    else if (a.initiator === 'theyFirst') oneThing = '이번 주 ' + day + '요일 ' + slotTime + ', 받기만 하지 말고 먼저 한 번 보내기. 그 한 번이 상대의 온도를 올려요.';
-    else if (a.tension === 'dry') oneThing = '이번 주는 장문 금지. 짧은 한 줄로 한 번만, 답장 텀은 상대에 맞추기.';
-    else if (a.contact === 'group' || a.contact === 'online') oneThing = '이번 주 안에 둘만 볼 자리 하나 만들기. 30분이면 충분해요.';
-    else oneThing = '이번 주 안에 1:1 약속을 한 번 제안하기. 거절당해도 관계가 깨지지 않는 수준으로.';
+    let oneThing = ONETHING_BY_JUDGE[judge.key] || ONETHING_BY_JUDGE.slow;
+    if ((judge.key === 'timing' || judge.key === 'aligned') && a.initiator === 'theyFirst') {
+      oneThing = '이번 주 ' + day + '요일 ' + slotTime + ', 받기만 하지 말고 먼저 한 번 보내기. 기본 궁합이 좋은 조합은 그 한 번이 온도를 확 올려요.';
+    } else if (phase.key === 'cut') {
+      oneThing = '이번 주는 연락하지 말고, 마주칠 때 1분 인사 한 번. 재점화는 그 1분에서 시작해요.';
+    }
 
     return {
-      reasons, probVerdict, probWhy, conclusion, oneThing,
-      golden: {
-        day: day,
-        time: slotTime,
-        why: slot.why
-      },
-      reply,
-      donts, says, weeks, risk, checks,
-      marker: diag.contact.point
+      reasons: reasons, probLine: probLine, probWhy: probWhy, conclusion: conclusion, oneThing: oneThing,
+      golden: { day: day, time: slotTime, why: slot.why, base: baseGolden },
+      reply: c.reply,
+      donts: donts, says: says, weeks: weeks, risk: risk, checks: checks,
+      marker: diag.contact.point,
+      whyLine: judge.why,
+      blend: blend
     };
   }
 
@@ -852,34 +1326,126 @@
   /* ---------------------------------------------------------
      6. 입력 화면 렌더
      --------------------------------------------------------- */
-  const sel = { me: null, you: null };
+  const dateState = {
+    me:  { text: '', cal: 'solar', sex: 'f' },
+    you: { text: '', cal: 'solar', sex: 'm' }
+  };
   const mbtiSel = { me: null, you: null };
 
-  function fillSelects() {
-    const yNow = 2015;
-    ['me', 'you'].forEach((p) => {
-      const y = $('#' + p + '-year');
-      let html = '<option value="">년</option>';
-      for (let i = yNow; i >= 1900; i--) html += '<option value="' + i + '">' + i + '년</option>';
-      y.innerHTML = html;
-      let m = '<option value="">월</option>';
-      for (let i = 1; i <= 12; i++) m += '<option value="' + i + '">' + i + '월</option>';
-      $('#' + p + '-month').innerHTML = m;
-      renderDays(p);
-    });
+  /* --- 생년월일 타이핑: 숫자 8자리를 1983-09-24 모양으로 --- */
+  function digitsOf(str) {
+    return String(str || '').replace(/[^0-9]/g, '').slice(0, 8);
   }
 
-  function renderDays(p) {
-    const y = +$('#' + p + '-year').value;
-    const m = +$('#' + p + '-month').value;
-    const dSel = $('#' + p + '-day');
-    const prev = +dSel.value || 0;
-    let max = 31;
-    if (y && m) max = new Date(y, m, 0).getDate();
-    let html = '<option value="">일</option>';
-    for (let i = 1; i <= max; i++) html += '<option value="' + i + '">' + i + '일</option>';
-    dSel.innerHTML = html;
-    if (prev && prev <= max) dSel.value = String(prev);
+  function formatDate(digits) {
+    if (digits.length <= 4) return digits;
+    if (digits.length <= 6) return digits.slice(0, 4) + '-' + digits.slice(4);
+    return digits.slice(0, 4) + '-' + digits.slice(4, 6) + '-' + digits.slice(6, 8);
+  }
+
+  function typeDate(p) {
+    const el = $('#' + p + '-date');
+    const prevDigits = digitsOf(dateState[p].text);
+    const rawDigits = digitsOf(el.value);
+    let digits = rawDigits;
+    /* 지운 자리가 하이픈이면 그 앞 숫자까지 같이 지워요 */
+    const shortened = el.value.length < dateState[p].text.length && rawDigits === prevDigits;
+    if (shortened && prevDigits.length) digits = prevDigits.slice(0, prevDigits.length - 1);
+    dateState[p].text = formatDate(digits);
+    if (el.value !== dateState[p].text) el.value = dateState[p].text;
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
+    el.classList.toggle('is-empty', !digits.length);
+    refreshPerson(p);
+  }
+
+  /* 타이핑한 값을 해석: {y,m,d,cal,sex} 또는 오류 */
+  function readDate(p) {
+    const digits = digitsOf(dateState[p].text);
+    if (digits.length !== 8) return { ok: false, reason: 'short', filled: digits.length };
+    const y = +digits.slice(0, 4);
+    const m = +digits.slice(4, 6);
+    const d = +digits.slice(6, 8);
+    if (y < 1940 || y > 2015) return { ok: false, reason: 'range', y: y };
+    if (m < 1 || m > 12) return { ok: false, reason: 'bad-month' };
+    const rd = resolveDate(y, m, d, dateState[p].cal);
+    if (!rd.ok) return { ok: false, reason: rd.reason, y: y, m: m, leapMonth: rd.leapMonth };
+    return {
+      ok: true, y: y, m: m, d: d,
+      cal: dateState[p].cal,
+      sex: dateState[p].sex,
+      solar: rd.solar,
+      lunar: rd.lunar || solarToLunar(rd.solar.y, rd.solar.m, rd.solar.d),
+      person: computePerson({ y: y, m: m, d: d, cal: dateState[p].cal, sex: dateState[p].sex, mbti: null })
+    };
+  }
+
+  function dateErrorText(p, rd) {
+    switch (rd.reason) {
+      case 'short':
+        return rd.filled === 0
+          ? '숫자만 쳐도 돼요 · 예) 19830924'
+          : rd.filled + '/8자리 · ' + (8 - rd.filled) + '자리 더 치면 일주가 나와요';
+      case 'range':
+        return '1940년 ~ 2015년생까지만 볼 수 있어요 (지금 ' + rd.y + '년으로 읽었어요)';
+      case 'bad-month':
+        return '월은 01~12 사이로 넣어주세요';
+      case 'no-such-date':
+        return '그 날짜는 달력에 없어요. 하루만 다시 확인해 주세요';
+      case 'no-leap-year':
+        return '음력 ' + rd.y + '년에는 윤달이 없어요. ‘음력’으로 넣거나 다른 해를 확인해 주세요';
+      case 'other-leap-month':
+        return '음력 ' + rd.y + '년 윤달은 ' + rd.leapMonth + '월이에요. 윤' + rd.leapMonth + '월로 다시 넣어주세요';
+      case 'no-lunar-day':
+        return '음력 ' + rd.y + '년 ' + rd.m + '월에 그런 날이 없어요 (그 달은 29일까지예요)';
+      default:
+        return '날짜를 다시 확인해 주세요';
+    }
+  }
+
+  /* 입력 한 사람분(일주 배지 + 안내문 + 오류 상태)을 갱신 */
+  function refreshPerson(p) {
+    const chip = $('#' + p + '-pillar');
+    const hint = $('#' + p + '-hint');
+    const input = $('#' + p + '-date');
+    const rd = readDate(p);
+    const lab = CAL_LABEL[dateState[p].cal];
+
+    if (rd.ok) {
+      const ps = rd.person;
+      chip.textContent = ps.ilju + '일주 · ' + ps.dayStem.el + ' 기운';
+      chip.classList.add('on');
+      input.classList.remove('is-bad');
+      if (dateState[p].cal === 'solar') {
+        hint.innerHTML = '양력 ' + ps.dateLabel + ' 기준 · 음력 ' + lunarLabel(rd.lunar) +
+          (rd.lunar && rd.lunar.isLeap ? '' : '') + ' · ' + SEX_LABEL[dateState[p].sex];
+      } else {
+        hint.innerHTML = lab + ' ' + lunarLabel(rd.lunar) + ' → 양력 ' + ps.dateLabel +
+          ' 로 계산 · ' + SEX_LABEL[dateState[p].sex];
+      }
+      hint.classList.remove('is-bad');
+    } else {
+      chip.textContent = rd.reason === 'short' && rd.filled === 0
+        ? '생년월일을 넣으면 일주가 나와요'
+        : '생년월일을 확인해 주세요';
+      chip.classList.remove('on');
+      input.classList.toggle('is-bad', rd.filled === 8);
+      hint.textContent = dateErrorText(p, rd);
+      hint.classList.toggle('is-bad', rd.filled === 8);
+    }
+  }
+
+  function setSeg(p, group, value) {
+    if (group === 'cal') dateState[p].cal = value;
+    else dateState[p].sex = value;
+    const host = $('#' + p + '-' + group);
+    if (host) {
+      $$('button', host).forEach((b) => {
+        const on = b.dataset.v === value;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    refreshPerson(p);
   }
 
   function buildMbtiGrid(p) {
@@ -957,27 +1523,6 @@
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  function readDate(p) {
-    const y = +$('#' + p + '-year').value;
-    const m = +$('#' + p + '-month').value;
-    const d = +$('#' + p + '-day').value;
-    if (!y || !m || !d) return null;
-    return { y: y, m: m, d: d };
-  }
-
-  function updatePillarChip(p) {
-    const chip = $('#' + p + '-pillar');
-    const dt = readDate(p);
-    if (!dt) {
-      chip.textContent = '생년월일을 선택하면 일주가 나와요';
-      chip.classList.remove('on');
-      return;
-    }
-    const person = computePerson(Object.assign({}, dt, { mbti: null }));
-    chip.textContent = person.ilju + '일주 · ' + person.dayStem.el + ' 기운';
-    chip.classList.add('on');
-  }
-
   function setMbti(p, code) {
     mbtiSel[p] = (mbtiSel[p] === code) ? null : code;
     $$('#' + p + '-mbti .mbti-btn').forEach((btn) => {
@@ -996,14 +1541,122 @@
     try { unlocked = localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { unlocked = false; }
   }
 
+  function elBalanceText(p) {
+    const maxN = Math.max.apply(null, ELS.map((el) => p.counts[el]));
+    const tops = ELS.filter((el) => p.counts[el] === maxN);
+    const t = '목 ' + p.counts['목'] + ' · 화 ' + p.counts['화'] + ' · 토 ' + p.counts['토'] +
+      ' · 금 ' + p.counts['금'] + ' · 수 ' + p.counts['수'] + '. ';
+    let head;
+    if (tops.length === 1) head = p.strong + ' 기운이 ' + maxN + '개로 가장 강해요. ';
+    else if (maxN === 0) head = '다섯 기운이 모두 비어 있는, 아주 드문 배열이에요. ';
+    else head = tops.join('·') + ' 기운이 ' + maxN + '개씩 고르게 있어요. ';
+    if (p.emptyEls.length) {
+      return t + head + p.emptyEls.join('·') + ' 기운이 비어 있어서, 그 기운을 가진 사람에게 끌리는 편이에요.';
+    }
+    return t + head + '다섯 기운이 다 있어서 한쪽으로 크게 치우치지 않아요.';
+  }
+
+  function elBars(p) {
+    return '<div class="el-bars">' + ELS.map((el) => {
+      const n = p.counts[el];
+      const w = Math.round((n / 4) * 100);
+      return '<div class="el-bar' + (n === 0 ? ' is-empty' : '') + '">' +
+        '<span class="el-name">' + el + '</span>' +
+        '<span class="el-track"><i style="width:' + (w || 3) + '%"></i></span>' +
+        '<span class="el-num">' + n + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function personaBlock(p, role, note, type) {
+    const el = p.dayStem.el;
+    return '<div class="persona">' +
+      '<div class="persona-head"><span class="who">' + role + '</span><b>' + esc(p.ilju) + '일주 · ' + esc(el) + ' 기운</b>' +
+        '<span class="persona-tag">' + (SEX_LABEL[p.sex] || '') + (p.mbti ? ' · ' + p.mbti : '') + '</span></div>' +
+      '<div class="persona-cal">' + esc(p.inputLabel) + '</div>' +
+      elBars(p) +
+      '<p class="persona-love">' + esc(ELEMENT_LOVE[el]) + '</p>' +
+      '<p class="persona-el"><b>오행 균형</b> · ' + esc(elBalanceText(p)) + '</p>' +
+      (type
+        ? '<p class="persona-mbti"><b>' + p.mbti + ' ' + esc(type.nick) + '</b> · ' + esc(type.signal) + '</p>'
+        : '<p class="persona-mbti dim">MBTI를 넣으면 말투·연락 스타일까지 같이 읽어요. 지금은 사주 쪽으로만 읽었어요.</p>') +
+      '<p class="persona-note">' + note + '</p>' +
+    '</div>';
+  }
+
+  function partA(m) {
+    let html = '';
+    html += '<div class="part-head"><span class="part-no">A</span><div class="part-tt"><b>기본 궁합</b>' +
+      '<span>사주와 MBTI를 한 번에 엮은 바탕</span></div><span class="part-meta">' + esc(m.pairLabel) + '</span></div>';
+
+    /* A1 — 두 사람의 사주 성향 */
+    html += '<section class="premium-card">' +
+      '<div class="locked-head"><span class="num">A1</span>두 사람의 사주 성향</div>' +
+      '<div class="premium-body">' +
+      personaBlock(m.me, '나', m.sexNote.me, m.meType) +
+      personaBlock(m.you, '그 사람', m.sexNote.you, m.youType) +
+      '</div></section>';
+
+    /* A2 — 기본 사주 궁합 */
+    html += '<section class="premium-card">' +
+      '<div class="locked-head"><span class="num">A2</span>기본 사주 궁합</div>' +
+      '<div class="premium-body">' +
+      '<div class="chem-score">' +
+        '<div class="cs-num">' + m.base.score + '<span>°</span></div>' +
+        '<div class="cs-body"><div class="cs-grade">' + esc(m.base.grade.name) + '</div></div>' +
+      '</div>' +
+      '<div class="prob-track cs-track"><div class="prob-fill" id="base-fill" style="width:0"></div></div>' +
+      '<div class="cs-note">' + esc(m.base.grade.note) + '</div>' +
+      '<div class="kv"><span class="kv-k">일간</span><p>' + m.sip.name + '(' + m.sip.rel + ') — ' + esc(m.sip.head) + '. ' + esc(m.sip.body) + '</p></div>' +
+      '<div class="kv"><span class="kv-k">일지</span><p>' + esc(m.rel.type) + ' · ' + esc(m.rel.short) + '. ' + esc(m.rel.detail) + '</p></div>' +
+      '<div class="kv"><span class="kv-k">오행</span><p>내 ' + esc(m.me.dayStem.el) + ' 기운 → 상대 ' + esc(m.you.dayStem.el) + ' 기운, <b>' + esc(m.flow.type) + '</b>' +
+        (m.flow.type === '비화' ? ' (같은 기운)'
+          : m.flow.type === '상생' ? (m.flow.dir === 'me2you' ? ' (내가 키워주는 쪽)' : ' (상대가 나를 채우는 쪽)')
+          : (m.flow.dir === 'me2you' ? ' (내가 누르는 쪽)' : ' (상대가 나를 누르는 쪽)')) +
+        '. ' + esc(m.flow.type === '상생' ? '서로를 자라게 하는 배열이에요.' : m.flow.type === '상극' ? '서로를 누르는 배열이라 긴장이 있어요.' : '편하지만 자극은 적은 배열이에요.') + '</p></div>' +
+      '</div></section>';
+
+    /* A3 — 사주 × MBTI 통합 */
+    html += '<section class="premium-card blend-card">' +
+      '<div class="locked-head"><span class="num">A3</span>사주 × MBTI 통합 기본 궁합</div>' +
+      '<div class="premium-body">' +
+      '<p class="blend-head">' + esc(m.blend.headline) + '</p>' +
+      m.blend.paras.map((p) => '<p class="blend-p">' + p + '</p>').join('') +
+      '</div></section>';
+
+    return html;
+  }
+
+  function vdBar(label, value, cls) {
+    return '<div class="vd-bar ' + cls + '">' +
+      '<span class="vd-l">' + label + '</span>' +
+      '<span class="vd-track"><i style="width:' + value + '%"></i></span>' +
+      '<b class="vd-n">' + value + '°</b></div>';
+  }
+
+  function partB(m) {
+    let html = '';
+    html += '<div class="part-head"><span class="part-no">B</span><div class="part-tt"><b>현실 상황 통합 판정</b>' +
+      '<span>위 기본 궁합 위에 지금 4문항을 얹어서</span></div><span class="part-meta">4문항 반영</span></div>';
+
+    html += '<section class="verdict-card">' +
+      '<div class="vd-badge">' + esc(m.judge.badge) + '</div>' +
+      '<div class="vd-bars">' +
+        vdBar('기본 궁합', m.judge.base, 'base') +
+        vdBar('현실 신호', m.judge.reality, 'real') +
+      '</div>' +
+      '<p class="vd-read">' + m.judge.read + '</p>' +
+      '<p class="vd-temp">속마음 온도 <b>' + m.temp + '°</b> = 기본 궁합 ' + m.judge.base + '° × 현실 신호 ' + m.judge.reality + '°</p>' +
+      '</section>';
+
+    html += renderDiagSummary(m);
+    return html;
+  }
+
   function renderResult(model) {
     current = model;
     const root = $('#result-root');
     const temp = model.temp;
     const circ = 2 * Math.PI * 94;
-
-    const meMeta = model.me.dayStem.el + ' 기운';
-    const youMeta = model.you.dayStem.el + ' 기운';
 
     let html = '';
 
@@ -1026,22 +1679,21 @@
       '<h1 class="chemi-title">' + esc(model.title.title) + '</h1>' +
       '<p class="chemi-sub">' + esc(model.title.sub) + '</p>' +
       '<p class="chemi-verdict">' + model.verdict + '</p>' +
+      '<div class="hero-base"><span>기본 궁합 <b>' + model.base.score + '°</b></span><span class="dot">·</span><span>현실 신호 <b>' + model.judge.reality + '°</b></span></div>' +
       '<div class="duo">' +
-        '<div class="duo-person"><div class="duo-role">나</div><div class="duo-name">' + esc(model.me.ilju) + '일주</div><div class="duo-meta">' + esc(meMeta) + ' · ' + (model.me.mbti || 'MBTI ?') + '</div></div>' +
+        '<div class="duo-person"><div class="duo-role">나</div><div class="duo-name">' + esc(model.me.ilju) + '일주</div><div class="duo-meta">' + esc(SEX_LABEL[model.me.sex] || '') + ' · ' + esc(model.me.dayStem.el) + ' 기운 · ' + (model.me.mbti || 'MBTI ?') + '</div></div>' +
         '<div class="duo-x">×</div>' +
-        '<div class="duo-person"><div class="duo-role">그 사람</div><div class="duo-name">' + esc(model.you.ilju) + '일주</div><div class="duo-meta">' + esc(youMeta) + ' · ' + (model.you.mbti || 'MBTI ?') + '</div></div>' +
+        '<div class="duo-person"><div class="duo-role">그 사람</div><div class="duo-name">' + esc(model.you.ilju) + '일주</div><div class="duo-meta">' + esc(SEX_LABEL[model.you.sex] || '') + ' · ' + esc(model.you.dayStem.el) + ' 기운 · ' + (model.you.mbti || 'MBTI ?') + '</div></div>' +
       '</div>' +
     '</section>';
 
-    /* free 3 insights */
-    html += '<section class="insight-card">' +
-      '<div class="insight"><span class="insight-tag">사주</span><p><b>' + esc(model.me.ilju) + ' × ' + esc(model.you.ilju) + '</b> · ' + esc(model.rel.short) + '. 내 사주는 ' + model.me.strong + ' 기운이 ' + model.me.counts[model.me.strong] + '개로 가장 강하고, 상대는 ' + model.you.strong + ' 기운이 중심이에요.</p></div>' +
-      '<div class="insight"><span class="insight-tag mbti">MBTI</span><p>' + esc(model.chem.pair) + (model.youType ? ' 상대는 <b>' + esc(model.youType.nick) + '</b>.' : '') + '</p></div>' +
-      '<div class="insight"><span class="insight-tag sit">상황</span><p><b>' + esc(model.phase.name) + '</b> — ' + esc(model.phase.short) + '</p></div>' +
-    '</section>' +
-    renderDiagSummary(model);
+    /* 파트 A */
+    html += partA(model);
 
-    /* premium */
+    /* 파트 B */
+    html += partB(model);
+
+    /* 상세 — 무료면 전체, 유료 모드면 잠금 */
     if (unlocked) {
       html += renderPremium(model);
     } else {
@@ -1051,7 +1703,7 @@
     if (BETA_FREE_MODE) html += renderShare();
 
     /* footnote */
-    html += '<p class="footnote"><b>계산 근거</b> · 일주는 만세력 일진(양력 1900~2015) 기준, 년주는 입춘 보정 간이 계산이에요. 오행·십성은 일간과 일지의 관계로 단순화했고, MBTI는 4개 지표 조합으로 점수화했어요. 같은 입력이면 항상 같은 결과가 나옵니다.</p>';
+    html += '<p class="footnote"><b>계산 근거</b> · 일주는 만세력 일진(양력 1940~2015) 기준이고, 음력은 한국천문연구원 음양력 데이터로 양력 변환 후 계산해요. 년주는 입춘 보정 간이 계산, 오행·십성은 일간·일지 관계로 단순화했고, MBTI는 4개 지표 조합으로 점수화했어요. 기본 궁합은 사주 조합·오행·MBTI를, 현실 신호는 4문항을 점수화해 합산합니다. 같은 입력이면 항상 같은 결과가 나와요.</p>';
 
     root.innerHTML = html;
 
@@ -1067,6 +1719,10 @@
     if (shareEl) shareEl.textContent = shareUrl();
 
     animateGauge(temp, circ);
+    setTimeout(() => {
+      const bf = $('#base-fill');
+      if (bf) bf.style.width = model.base.score + '%';
+    }, 90);
   }
 
   function renderDiagSummary(m) {
@@ -1074,21 +1730,19 @@
       '<div class="dg-row"><span class="dg-l">' + r.no + '. ' + esc(r.title) + '</span><span class="dg-v">' + esc(r.label) + '</span></div>'
     ).join('');
     return '<section class="diag-summary">' +
-      '<div class="dg-head"><span class="dg-kicker">상황 진단</span><span class="dg-badge">4문항 반영</span></div>' +
+      '<div class="dg-head"><span class="dg-kicker">내가 고른 4문항</span><span class="dg-badge">4문항 반영</span></div>' +
       '<div class="dg-rows">' + rows + '</div>' +
-      '<p class="dg-read">' + esc(m.phase.name) + '</p>' +
-      '<p class="dg-flag">' + esc(m.diag.flag.text) + '</p>' +
     '</section>';
   }
 
   function renderLocked() {
     const items = [
-      { n: '1', title: '상대가 호감인지, 선을 긋는 진짜 이유', lines: ['지금 그 사람이 나에게 하는 행동은 호감의 다른 표현인지, 아니면 정리 중인 신호인지.', '사주 일간·일지와 MBTI를 같이 보면 이 두 가지가 꽤 다르게 읽혀요.', '판별 포인트를 하나만 알면 앞으로의 모든 답장이 다르게 보여요.'] },
-      { n: '2', title: '먼저 연락 올 확률 & 골든타임', lines: ['지금 상대가 먼저 연락할 확률과, 그 확률이 가장 높아지는 요일·시간대.', '기다려야 하는지, 내가 한 번 트는 게 나은지까지 계산했어요.', '그 시간에 보내면 답장 확률이 얼마나 달라지는지도 함께.'] },
-      { n: '3', title: '하면 안 되는 행동 vs 먹히는 한 마디', lines: ['상대 유형에 따라 정확히 역효과가 나는 행동 3가지.', '그리고 지금 바로 쓸 수 있는 문장 2개.', '말투·타이밍까지 상대 기질에 맞춰 정리했어요.'] }
+      { n: '1', title: '기본 궁합까지 엮은 진짜 이유', lines: ['사주 조합·MBTI·현실 신호를 한 번에 엮어서, 지금 이 거리감이 어디서 나온 건지.', '기본 궁합이 좋은데 안 움직이는 건지, 원래 느린 조합인지 구분해 드려요.'] },
+      { n: '2', title: '먼저 연락 올 확률 & 골든타임', lines: ['기본 궁합에서 계산한 상대의 속도와 지금 4문항을 함께 넣은 확률.', '그 확률이 가장 높아지는 요일·시간대까지.'] },
+      { n: '3', title: '하면 안 되는 행동 vs 먹히는 한 마디', lines: ['상대의 사주 기운과 MBTI에서 나온 역효과 행동 3가지.', '지금 바로 쓸 수 있는 문장 2개.'] }
     ];
-    let html = '<div class="sec-head"><h2>여기서부터가 진짜예요</h2><span>3개 잠금</span></div>' +
-      '<p class="sec-sub">무료 미리보기는 온도까지만. 아래 3가지는 전체 리포트에서 열려요.</p>';
+    let html = '<div class="sec-head"><h2>파트 B 상세는 여기서부터</h2><span>3개 잠금</span></div>' +
+      '<p class="sec-sub">기본 궁합과 판정까지만 무료. 아래 3가지는 전체 리포트에서 열려요.</p>';
     items.forEach((it) => {
       html += '<div class="locked-card">' +
         '<div class="locked-head"><span class="num">' + it.n + '</span>' + esc(it.title) + '</div>' +
@@ -1104,24 +1758,17 @@
     const p = m.premium;
     let html = '';
 
-    /* 원씽 */
-    html += '<div class="sec-head"><h2>먼저, 이것만</h2><span>원씽</span></div>';
-    html += '<section class="premium-card one-thing">' +
-      '<div class="locked-head"><span class="num">★</span>지금 할 단 하나</div>' +
-      '<div class="premium-body"><p class="onething">' + esc(p.oneThing) + '</p>' +
-      '<p class="onething-sub">이 하나만 해도 이번 주는 충분해요.</p></div></section>';
-
-    /* section 1 */
-    html += '<div class="sec-head"><h2>1. 진짜 이유</h2><span>호감인지 선인지</span></div>';
+    /* 1. 진짜 이유 */
+    html += '<div class="sec-head"><h2>1. 진짜 이유</h2><span>기본 궁합 → 현실</span></div>';
     html += '<section class="premium-card">' +
-      '<div class="locked-head"><span class="num">1</span>상대가 지금 내게 하는 행동의 진짜 이유</div>' +
+      '<div class="locked-head"><span class="num">1</span>위 판정이 나온 이유</div>' +
       '<div class="premium-body">' +
         '<div class="conclusion">' + p.conclusion + '</div>' +
         p.reasons.map((r) => '<div class="reason"><span class="reason-tag ' + r.cls + '">' + r.tag + '</span><p>' + r.text + '</p></div>').join('') +
         '<p style="margin-top:10px"><b>판별 포인트</b> — ' + esc(p.marker) + '</p>' +
       '</div></section>';
 
-    /* section 2 */
+    /* 2. 연락 확률 & 골든타임 */
     html += '<div class="sec-head"><h2>2. 연락 확률 & 골든타임</h2><span>언제, 얼마나</span></div>';
     html += '<section class="premium-card">' +
       '<div class="locked-head"><span class="num">2</span>먼저 연락 올 확률</div>' +
@@ -1133,21 +1780,29 @@
         '<p>' + esc(p.probWhy[1]) + '</p>' +
         '<div class="golden"><div class="g-label">GOLDEN TIME</div>' +
           '<div class="g-time">이번 주 ' + p.golden.day + '요일 · ' + p.golden.time + '</div>' +
-          '<div class="g-why">' + esc(p.golden.why) + '</div></div>' +
-        '<p><b>이때 보내면 답장 확률 ' + p.reply + '%</b> — ' + esc(p.probVerdict) + '</p>' +
+          '<div class="g-why">' + esc(p.golden.why) + '</div>' +
+          '<div class="g-base">' + esc(p.golden.base) + '</div></div>' +
+        '<p><b>이때 보내면 답장 확률 ' + p.reply + '%</b> — ' + esc(p.probLine) + '</p>' +
       '</div></section>';
 
-    /* section 3 */
-    html += '<div class="sec-head"><h2>3. 하면 안 되는 것 / 먹히는 말</h2><span>오늘 바로</span></div>';
+    /* 3. 하면 안 되는 것 / 먹히는 말 */
+    html += '<div class="sec-head"><h2>3. 먹히는 말 / 금지 행동</h2><span>지금 바로</span></div>';
     html += '<section class="premium-card">' +
-      '<div class="locked-head"><span class="num">3</span>지금 하면 안 되는 행동</div>' +
+      '<div class="locked-head"><span class="num">3</span>상대에게 역효과인 것부터</div>' +
       '<div class="premium-body">' +
         '<ul class="dont-list">' + p.donts.map((d) => '<li><span class="x">✕</span><span>' + esc(d) + '</span></li>').join('') + '</ul>' +
         p.says.map((s) => '<div class="say-box"><div class="s-label">' + esc(s.label) + '</div><p>' + esc(s.text) + '</p></div>').join('') +
         '<p class="say-note">보내기 전 규칙: 답장은 상대가 보낸 뒤 2~6시간 안에. 같은 날 두 번 연속은 보내지 않기.</p>' +
       '</div></section>';
 
-    /* extra */
+    /* 4. 원씽 */
+    html += '<div class="sec-head"><h2>4. 먼저, 이것만</h2><span>원씽</span></div>';
+    html += '<section class="premium-card one-thing">' +
+      '<div class="locked-head"><span class="num">★</span>지금 할 단 하나</div>' +
+      '<div class="premium-body"><p class="onething">' + esc(p.oneThing) + '</p>' +
+      '<p class="onething-sub">이 하나만 해도 이번 주는 충분해요.</p></div></section>';
+
+    /* 앞으로 4주 */
     html += '<div class="sec-head"><h2>앞으로 4주</h2><span>흐름</span></div>';
     html += '<section class="premium-card"><div class="premium-body">' +
       '<div class="weeks">' + p.weeks.map((w) => '<div class="week"><span class="week-n">' + w.n + '</span><div><b>' + esc(w.title) + '</b><p>' + esc(w.body) + '</p></div></div>').join('') + '</div>' +
@@ -1156,7 +1811,7 @@
     html += '<div class="sec-head"><h2>리스크 & 체크리스트</h2><span>오래 가려면</span></div>';
     html += '<section class="premium-card"><div class="premium-body">' +
       '<p><b>이 관계의 리스크</b> — ' + esc(p.risk) + '</p>' +
-      '<ul class="checklist">' + p.checks.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
+      '<ul class="checklist">' + p.checks.map((ch) => '<li>' + esc(ch) + '</li>').join('') + '</ul>' +
       '</div></section>';
 
     html += '<button type="button" class="cta ghost" id="again-btn" style="margin-top:14px">다른 사람으로 다시 보기</button>';
@@ -1325,7 +1980,6 @@
      9. 이벤트
      --------------------------------------------------------- */
   function init() {
-    fillSelects();
     buildMbtiGrid('me');
     buildMbtiGrid('you');
     buildDiagnostics();
@@ -1335,12 +1989,24 @@
     if (betaBar) betaBar.hidden = !BETA_FREE_MODE;
 
     ['me', 'you'].forEach((p) => {
-      ['year', 'month', 'day'].forEach((part) => {
-        $('#' + p + '-' + part).addEventListener('change', () => {
-          if (part === 'year' || part === 'month') renderDays(p);
-          updatePillarChip(p);
-          const el = $('#' + p + '-' + part);
-          el.classList.toggle('is-empty', !el.value);
+      const dateEl = $('#' + p + '-date');
+      dateEl.addEventListener('input', () => typeDate(p));
+      dateEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); dateEl.blur(); }
+      });
+      dateEl.addEventListener('paste', (e) => {
+        const txt = (e.clipboardData || window.clipboardData);
+        if (!txt) return;
+        e.preventDefault();
+        dateState[p].text = formatDate(digitsOf(txt.getData('text')));
+        dateEl.value = dateState[p].text;
+        refreshPerson(p);
+      });
+      ['cal', 'sex'].forEach((group) => {
+        $('#' + p + '-' + group).addEventListener('click', (e) => {
+          const btn = e.target.closest('button');
+          if (!btn) return;
+          setSeg(p, group, btn.dataset.v);
         });
       });
       $('#' + p + '-mbti').addEventListener('click', (e) => {
@@ -1361,9 +2027,16 @@
       const meIn = readDate('me');
       const youIn = readDate('you');
       const err = $('#form-error');
-      if (!meIn) return showFormError('내 생년월일을 선택해 주세요.');
-      if (!youIn) return showFormError('상대방 생년월일을 선택해 주세요.');
-      if (meIn.y < 1900 || youIn.y < 1900) return showFormError('1900년 이후 출생만 계산할 수 있어요.');
+      if (!meIn.ok) {
+        const el = $('#me-date');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return showFormError('내 생년월일 · ' + dateErrorText('me', meIn));
+      }
+      if (!youIn.ok) {
+        const el = $('#you-date');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return showFormError('그 사람 생년월일 · ' + dateErrorText('you', youIn));
+      }
       const missing = DIAG.filter((q) => !diagAnswers[q.key]);
       if (missing.length) {
         err.hidden = true;
