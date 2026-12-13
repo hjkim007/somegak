@@ -1346,7 +1346,7 @@
       { n: '1', t: '왜 끌리는지', icon: '💗', body: pullParts,
         ev: '내 쪽은 <b>' + esc(ELEMENT_PLAIN[me.dayStem.el].key) + '</b>' + (mb ? ' + ' + me.mbti : '') + ', 그 사람은 <b>' + esc(ELEMENT_PLAIN[you.dayStem.el].key) + '</b>' + (yb ? ' + ' + you.mbti : '') + '이고 두 기질이 서로 맞물리는 방향이 달라서예요.' },
       { n: '2', t: '어디서 삐걱일 수 있는지', icon: '⚡', body: rubParts,
-        ev: '두 사람 사이의 결이 <b>' + esc(rel.name) + '</b>' + (yb ? '이고, 그 사람은 <b>' + you.mbti + '</b>라서예요.' : '이기 때문이에요.') },
+        ev: '두 사람 사이의 결이 <b>' + esc(rel.name) + '</b>' + (yb ? '이고, 그 사람은 <b>' + you.mbti + '</b>라서예요.' : part(rel.name, '이기', '기') + ' 때문이에요.') },
       { n: '3', t: '둘이 만나면 어떤 분위기인지', icon: '🫧', body: moodParts,
         ev: '두 사람 사이의 결이 <b>' + esc(rel.short) + '</b>이고, 지금 접점이 <b>' + esc(m.diag.pick.contact.label) + '</b>' + part(m.diag.pick.contact.label, '이라서예요.', '라서예요.') }
     ];
