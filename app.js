@@ -1,7 +1,7 @@
 /* ============================================================
-   썸각 v4 — 사주×MBTI 썸·속마음 판독기
+   썸각 v5 — 사주×MBTI 썸·속마음 판독기
    Vanilla JS · no build · 모든 계산은 브라우저 안에서
-   v4: 사주를 모르는 사람도 1초에 이해하는 말로. 4개 카드로 통합.
+   v5: 근거를 '자연물 기질 → MBTI 표현 → 현실 행동' 3단으로 복원.
    ============================================================ */
 (function () {
   'use strict';
@@ -154,6 +154,140 @@
     유: { rel: '깔끔하고 기준이 또렷한 편', pace: '필요할 때 정확하게 연락해요', like: '약속을 잘 지키는 사람' },
     술: { rel: '의리 있고 책임감이 강한 편', pace: '용건이 있으면 꼭 답하고, 사적인 건 천천히예요', like: '믿을 수 있는 사람' },
     해: { rel: '마음이 넓고 감정이 깊은 편', pace: '편한 사람에게는 답장이 느려도 끊기지 않아요', like: '내 감정을 가볍게 넘기지 않는 사람' }
+  };
+
+  /* ---------------------------------------------------------
+     2-1. v5 — 태어난 날의 기질을 '자연물'로 설명하는 사전
+     한자·전문용어 없이 "왜 그런 성격이 나오는지"를 원리로 설명해요.
+     why  = 자연 원리 → 성격 (원인)
+     cause= 그래서 현실에서 이렇게 나온다 (결과)
+     --------------------------------------------------------- */
+  const TEMPER = {
+    갑: {
+      img: '큰 나무', tag: '한 번 정하면 휘지 않음',
+      why: '뿌리를 깊게 내리고 위로 곧게 자라는 나무라서, 한 번 방향이 정해지면 옆으로 잘 휘지 않아요.',
+      cause: '마음이 정해지면 말이 곧고 시원해지고, 반대로 가려는 방향을 자르는 말에는 표정이 먼저 굳어요.',
+      tell: [
+        '단톡에서는 할 말만 하고 사라지는데, 그 사람 이름이 나오면 갑자기 말이 길어져요.',
+        '좋아하는 사람에게는 "이거 같이 하자"처럼 같이 할 일을 만들어서 다가가요. "보고 싶다"는 말은 잘 안 해요.'
+      ],
+      selfTell: '내가 먼저 "이거 같이 하자"로 판을 만드는 쪽이에요. 대신 상대가 답을 미루면 그 장면을 혼자 하루 종일 다시 떠올려요.'
+    },
+    을: {
+      img: '덩굴', tag: '말투 변화부터 읽음',
+      why: '혼자 서지 못하고 기둥을 타고 올라가야 해서, 주변 결을 먼저 읽고 거기에 맞춰요.',
+      cause: '상대의 말투·표정 변화를 제일 먼저 알아채고 그 결에 맞춰 말을 고쳐요. 대신 "내가 맞춰준 걸 모르네"를 속으로 세고 있어요.',
+      tell: [
+        '대화 중에 상대 말투가 반 톤 낮아지면 제일 먼저 알아채요. 그런데 "왜 그래?"라고 물으면 "아니야"라고 해요.',
+        '싫은 부탁도 그 자리에서 못 끊고 "한번 볼게"라고 하고, 집에 와서 후회해요.'
+      ],
+      selfTell: '상대 기분을 먼저 맞추느라 내가 뭘 원하는지는 말을 아끼는 쪽이에요. 그래서 "괜찮아"를 제일 많이 하는데, 진짜 괜찮은 날은 드물어요.'
+    },
+    병: {
+      img: '한낮의 태양', tag: '감정이 다 보임',
+      why: '가리지 않고 다 비춰서, 기분이 밝으면 주변까지 같이 밝아져요.',
+      cause: '좋으면 티가 확 나요. 숨기려 해도 목소리 톤에서 먼저 새요. 대신 식으면 온도가 한 번에 떨어져서 주변이 눈치를 챠요.',
+      tell: [
+        '그 사람 얘기가 나오면 반응이 확 커져요. 웃음소리부터 달라져서 주변이 먼저 알아채요.',
+        '기분이 상하면 말수가 줄어드는 게 아니라 말투가 딱딱해져서 다 티가 나요.'
+      ],
+      selfTell: '좋으면 숨기질 못해서 친구들이 먼저 알아채요. 대신 "아닌 것 같아" 한마디에 기분이 한 번에 내려가서 그날 대화가 짧아져요.'
+    },
+    정: {
+      img: '촛불', tag: '한 사람에게만 집중',
+      why: '좁은 곳만 오래 밝혀서, 넓게 비추지 않는 대신 한 번 붙은 불은 오래가요.',
+      cause: '여러 명 있을 땐 조용한데 마음이 간 한 사람 앞에서만 말이 느려지고 시선이 오래 머물러요. 두루 좋게는 못 해요.',
+      tell: [
+        '여럿이 있을 땐 조용한데, 그 사람이 말할 때만 고개를 그쪽으로 돌려요.',
+        '그 사람이 다른 사람과 얘기하는 걸 보면 표정은 그대로인데 대화에 잘 안 껴요.'
+      ],
+      selfTell: '한 사람에게만 마음이 꽂히는 쪽이라 그 사람 반응이 아닌 건 잘 기억도 안 나요. 대신 그 사람이 여러 사람에게 똑같이 다정하면 속으로 오래 곱씹어요.'
+    },
+    무: {
+      img: '큰 산', tag: '느리지만 안 바뀜',
+      why: '쉽게 자리를 옮기지 않아서, 주변이 그 자리를 기준으로 길을 내요.',
+      cause: '말이 쉽게 안 바뀌고 한 번 정하면 오래가요. 대신 반응이 늦어서 "관심 없나?"로 오해받아요. 사실은 답을 쓰기 전에 머릿속에서 세 번 고치는 중이에요.',
+      tell: [
+        '답장이 느린 게 아니라 보내기 전에 문장을 지웠다 썼다 해요. 그래서 답장에는 늘 결론이 있어요.',
+        '한 번 잡은 약속은 날짜를 잘 안 바꿔요. 대신 새 약속을 먼저 잡자고 하진 않아요.'
+      ],
+      selfTell: '연락이 늦어서 미안하다고 하면서도 그 시간에 뭘 했는지는 잘 안 말해요. 대신 약속은 한 번 잡으면 꼭 지켜요.'
+    },
+    기: {
+      img: '곡식을 기르는 밭', tag: '말 대신 챙김',
+      why: '씨를 심어두고 때를 기다려야 열매가 나서, 바로 안 보여도 필요한 걸 미리 준비해 둬요.',
+      cause: '마음을 말로 잘 안 하고 대신 챙겨요. 상대가 좋아하는 음료를 기억했다가 아무 말 없이 사 오는 게 이 사람의 고백이에요.',
+      tell: [
+        '내가 좋아하는 걸 말한 적 없는데 어느새 기억하고 있어요.',
+        '챙겨준 걸 고맙다고 안 하면 서운한데, 그걸 말로는 안 해요.'
+      ],
+      selfTell: '상대가 좋아하는 걸 조용히 기억해뒀다가 하나씩 챙기는 쪽이에요. 대신 내가 챙긴 걸 못 알아보면 말로는 안 하고 혼자 서운해해요.'
+    },
+    경: {
+      img: '두드려 만든 칼', tag: '빠른 결단, 직설',
+      why: '불에 달구고 두드려야 모양이 서서, 결이 곧고 자를 땐 한 번에 잘라요.',
+      cause: '결정이 빠르고 말이 직설적이에요. "이번 주 언제 돼?"를 그 자리에서 정하고, 애매한 답이 오면 대화가 짧아져요.',
+      tell: [
+        '약속을 잡을 때 날짜를 두 개 불러요. "아무 때나"라는 말을 제일 싫어해요.',
+        '마음이 식으면 싸우지 않고 조용히 연락을 정리해요. 그래서 더 무섭게 느껴져요.'
+      ],
+      selfTell: '답이 애매하면 그 자리에서 바로 물어보는 쪽이에요. 대신 내가 마음을 접으면 말없이 조용히 정리해서 상대는 이유를 모를 때가 많아요.'
+    },
+    신: {
+      img: '세공한 보석', tag: '디테일 다 기억',
+      why: '깎고 다듬어야 빛이 나서, 결이 촘촘하고 작은 흠도 눈에 들어와요.',
+      cause: '상대의 말버릇·향·옷까지 기억하고, 마음에 안 드는 디테일 하나가 계속 걸려요. 대신 한 번 마음에 들면 그 기준은 안 흔들려요.',
+      tell: [
+        '상대가 쓰는 말버릇을 그대로 따라 하면서 놀려요. 그게 관심의 표시예요.',
+        '마음에 안 드는 부분을 한 번 봤으면 그 뒤로는 그 부분만 눈에 들어와요.'
+      ],
+      selfTell: '상대의 말버릇이나 옷까지 다 기억하는 쪽이라 사소한 게 한 번 걸리면 계속 신경 쓰여요. 대신 마음에 들면 그 기준이 좀처럼 안 바뀌어요.'
+    },
+    임: {
+      img: '넓은 바다', tag: '넓고 자유로움',
+      why: '담는 그릇이 넓어서 작은 일에 출렁이지 않는데, 겉은 잔잔한 대신 안에서 흐름이 크게 움직여요.',
+      cause: '연락이 띄엄띄엄인데 만나면 밤새 얘기해요. 붙잡으려 하면 멀어지고, 놓아두면 다시 돌아와요.',
+      tell: [
+        '연락은 뜸한데 만나면 시간 가는 줄 모르고 얘기해요.',
+        '재촉하면 "요즘 바빠"라고만 하고, 기다리면 먼저 연락이 와요.'
+      ],
+      selfTell: '연락은 뜸한데 그 사람 생각은 자주 나는 쪽이에요. 대신 재촉받으면 마음이 한 발 물러나서 연락이 더 뜸해져요.'
+    },
+    계: {
+      img: '이슬비', tag: '직감, 조용히 스며듦',
+      why: '조용히 스며들어서 나중에야 젖은 걸 알게 되는데, 소리 없이 마음에 남아요.',
+      cause: '답장 텀과 시간대를 다 기억해 두고 "내가 먼저 보내면 부담일까"를 세 번 생각해요. 그래서 먼저 다가가질 못해요.',
+      tell: [
+        '답장하는 시간대가 늘 비슷해요. 상대 리듬을 이미 외우고 있어요.',
+        '속마음을 물으면 웃기만 하고, 대신 다음 날 갑자기 관련 얘기를 꺼내요.'
+      ],
+      selfTell: '보낼 말을 쓰고 지우고를 세 번쯤 하는 쪽이에요. 답장이 늦으면 이유를 혼자 다 상상해 보고, 실제로는 아무 일도 아닌 경우가 많아요.'
+    }
+  };
+
+  /* 태어난 날의 '리듬' — 두 번째 글자의 자연 비유 */
+  const TEMPER_BRANCH = {
+    자: { img: '겨울 밤의 물', why: '가장 조용한 시간에 깊어져서, 낮에는 얌전하고 밤에 생각이 길어져요.' },
+    축: { img: '겨울 논바닥', why: '겉은 얼어 있는데 아래는 마르지 않아서, 감정이 늦게 드러나고 대신 오래가요.' },
+    인: { img: '봄의 새순', why: '겨울을 견디고 제일 먼저 올라오는 순이라서, 마음이 정해지면 행동이 빠른 편이에요.' },
+    묘: { img: '봄 풀잎', why: '부드럽게 보여도 뿌리가 단단해서, 다정한데 선은 넘지 않아요.' },
+    진: { img: '안개 낀 산', why: '겉은 무던한데 안에 큰 계획이 들어 있어서, 마음이 정해지면 한 번에 크게 움직여요.' },
+    사: { img: '한낮의 열기', why: '열이 오르면 말이 빨라지는 결이라서, 대화가 재밌으면 반응이 확 올라가요.' },
+    오: { img: '한여름의 해', why: '한낮에 가장 세져서, 마음이 정해지면 속도가 확 붙어요.' },
+    미: { img: '늦여름의 흙', why: '더위가 지나며 부드러워져서, 기분이 좋아야 말이 풀려요.' },
+    신: { img: '단단한 바위', why: '단단해서 긁히면 자국이 남는 결이라서, 분석하고 놀리면서 관심을 표현해요.' },
+    유: { img: '가을 서리', why: '서리가 내리면 다 정리되는 것처럼, 필요할 때 정확하게 말해요.' },
+    술: { img: '마른 언덕', why: '물은 적어도 길은 지키는 땅이라서, 의리와 책임 쪽으로 마음을 보여줘요.' },
+    해: { img: '깊은 강', why: '넓게 흐르며 감정을 담아서, 편한 사람에게는 느려도 끊기지 않아요.' }
+  };
+
+  /* 부족한 결을 서로 채우는 원리 — 화면에는 자연물 이름으로 */
+  const EL_NAME = {
+    목: '나무처럼 자라는 결',
+    화: '불처럼 뜨거운 결',
+    토: '흙처럼 쌓이는 결',
+    금: '쇠처럼 단단한 결',
+    수: '물처럼 흐르는 결'
   };
 
   /* 연애할 때의 기본 결 */
@@ -619,6 +753,114 @@
       line: '"나는 너랑 더 알아가고 싶어. 너는 어떻게 생각해?"' }
   };
   const MBTI_CODES = Object.keys(MBTI_TYPES);
+
+  /* MBTI를 '표현 방식'으로 설명하는 v5 레이어 */
+  const MBTI_LAYER = {
+    ISTJ: { tag: '확인된 것만 믿고 약속으로 말함',
+      why: '해보고 확인된 것만 기준으로 삼는 성향이라, 말보다 이미 정한 것과 약속으로 움직여요.',
+      tell: '좋아하는 사람 몫까지 챙겨놓고, 말로는 "그냥 그런 거지 뭐"라고 해요.',
+      selfTell: '답장을 쓰기 전에 할 일부터 끝내는 쪽이라, 답장이 늦은 날은 게을러서가 아니에요.' },
+    ISFJ: { tag: '기억하고 챙기는 쪽',
+      why: '사람 마음을 먼저 보면서 눈앞의 것을 챙기는 성향이라, 표현보다 기억하고 준비하는 쪽으로 나와요.',
+      tell: '좋아하는 사람이 언제 힘들어했는지 기억하고, 그날 조용히 챙겨요.',
+      selfTell: '싫다는 말을 잘 못 해서 "괜찮아"로 넘기고, 집에 와서 혼자 정리해요.' },
+    INFJ: { tag: '말하기 전에 오래 관찰',
+      why: '사람 마음과 가능성을 같이 보는 성향이라, 말하기 전에 머릿속에서 그 사람을 오래 관찰해요.',
+      tell: '평소 안 묻던 개인적인 걸 갑자기 물어요. 그게 마음이 열렸다는 표시예요.',
+      selfTell: '마음에 안 드는 게 생기면 싸우지 않고 조용히 거리를 둬요. 그 조용함이 신호예요.' },
+    INTJ: { tag: '되는지부터 계산',
+      why: '가능성을 보면서 결론을 내는 성향이라, 마음이 있어도 "저 사람이 나를 어떻게 볼까"부터 계산해요.',
+      tell: '좋아하는 사람이라면 자기 시간을 내서 만나고, 자기 계획 안에 그 사람을 넣어요.',
+      selfTell: '마음이 있어도 확신이 안 서면 먼저 고백하지 않고, 혼자 결론을 내리려고 해요.' },
+    ISTP: { tag: '말보다 필요한 순간 행동',
+      why: '지금 보이는 것과 사실을 기준으로 보는 성향이라, 말보다 필요한 순간의 행동으로 보여줘요.',
+      tell: '말은 없는데 필요한 게 생기면 먼저 해주고, 옆에 오래 있어요.',
+      selfTell: '연락이 뜸한 게 마음이 식어서가 아니라, 원래 할 말이 있을 때만 하는 편이에요.' },
+    ISFP: { tag: '감정은 안에서 크게',
+      why: '지금 느끼는 것과 마음을 같이 보는 성향이라, 감정이 안에서 크게 움직여도 밖으로는 조용해요.',
+      tell: '좋아하는 노래나 장소를 슬쩍 보내요. 그게 "너를 생각했다"는 뜻이에요.',
+      selfTell: '상처받으면 말없이 물러나고, 대신 그 사람 관련된 것만 계속 보게 돼요.' },
+    INFP: { tag: '머릿속에서 완성하고 말은 못 함',
+      why: '가능성과 마음을 같이 보는 성향이라, 상대를 머릿속에서 완성해 놓고 실제로는 말을 못 해요.',
+      tell: '자기 세계(좋아하는 것, 요즘 드는 생각)를 보여주기 시작하면 마음이 열린 거예요.',
+      selfTell: '답장을 쓰다가 "이렇게 보내면 부담일까" 싶어서 지우고, 결국 짧게 보내요.' },
+    INTP: { tag: '사람보다 왜에 꽂힘',
+      why: '가능성을 파고들면서 사실로 따지는 성향이라, 사람보다 "왜"에 먼저 꽂혀요.',
+      tell: '관심 있는 주제가 나오면 갑자기 길게 말하고, 서툰 농담을 시도해요.',
+      selfTell: '좋아하는 사람에게도 분석부터 해서, 정작 표현은 한참 뒤에 해요.' },
+    ESTP: { tag: '그 자리에서 바로 움직임',
+      why: '지금 눈앞의 것과 밖으로 나가는 성향이라, 좋으면 그 자리에서 바로 움직여요.',
+      tell: '갑자기 "오늘 저녁 돼?"처럼 그날 안에 약속을 잡아요.',
+      selfTell: '재미가 없어지면 텀이 확 길어지는 편이라, 내 반응으로 상대가 다 알아채요.' },
+    ESFP: { tag: '기분이 얼굴에 그대로',
+      why: '지금 느끼는 것과 밖으로 표현하는 성향이라, 기분이 얼굴과 말에 그대로 나와요.',
+      tell: '좋아하면 장난과 스킨십이 확 늘고, 웃음이 커져요.',
+      selfTell: '기분이 좋으면 답장이 빨라지고 이모티콘이 늘어나요. 식으면 그것부터 사라져요.' },
+    ENFP: { tag: '가능성을 그리고 밖으로 말함',
+      why: '가능성을 먼저 보고 밖으로 꺼내 말하는 성향이라, 상대와의 장면을 머릿속에서 그려보고 그걸 그대로 말해요.',
+      tell: '하루에도 몇 번 "이거 보다가 네 생각 났어"라고 보내요.',
+      selfTell: '머릿속으로 그 사람과의 대화를 미리 다 해보고, 실제로는 절반도 못 해요.' },
+    ENTP: { tag: '놀리면서 접근',
+      why: '가능성을 말로 굴리면서 사실로 따지는 성향이라, 관심 있는 사람에게 놀리는 방식으로 먼저 접근해요.',
+      tell: '관심 없는 사람에게는 논쟁도 안 해요. 놀린다는 게 관심의 표시예요.',
+      selfTell: '좋아하는 사람 앞에서 말이 세지고, 나중에 혼자 "왜 그랬지" 하고 후회해요.' },
+    ESTJ: { tag: '계획표 위에 올려야 안심',
+      why: '현실을 기준으로 결론을 내는 성향이라, 마음도 계획표 위에 올려야 안심해요.',
+      tell: '"이번 주 금요일 어때? 내가 자리 잡을게"처럼 일정을 직접 잡아요.',
+      selfTell: '마음이 있어도 일정이 안 맞으면 먼저 정리해버리는 편이에요.' },
+    ESFJ: { tag: '기억하고 챙기기로 표현',
+      why: '사람 마음을 먼저 보면서 현실을 챙기는 성향이라, 표현보다 기억하고 챙기기로 애정을 보여줘요.',
+      tell: '내 주변 사람과 일정까지 기억하고 먼저 물어봐요.',
+      selfTell: '답장이 없으면 서운한데 참다가 나중에 한 번에 말해요.' },
+    ENFJ: { tag: '가능성을 말해주며 끌어올림',
+      why: '사람 마음과 가능성을 같이 보면서 밖으로 말하는 성향이라, 상대의 가능성을 말해주며 끌어올려요.',
+      tell: '사람들 앞에서 자연스럽게 챙기고, 내 강점을 말해줘요.',
+      selfTell: '상대가 힘들어 보이면 내 일처럼 챙기다가, 정작 내 마음은 나중에 말해요.' },
+    ENTJ: { tag: '정하면 속도가 붙음',
+      why: '결론을 향해 밀고 나가는 성향이라, 좋으면 확인부터 받고 싶어 해요.',
+      tell: '"나는 너랑 더 알아가고 싶어. 너는 어떻게 생각해?"처럼 바로 물어요.',
+      selfTell: '마음이 정해지면 속도가 확 붙어서 상대가 놀랄 때가 있어요.' }
+  };
+
+  /* 4문항 선택지별 '실제 장면' — 소름 체크용 (모두 당신이 하는 행동) */
+  const SITU_TELL = {
+    group: '모임이 끝나고 단톡이 조용해지면, 그 사람만 답을 안 하고 있는지 보게 돼요.',
+    daily: '복도나 엘리베이터에서 마주칠 때 그 사람 시선이 어디로 가는지 먼저 봐요.',
+    dup: '헤어지고 나서 "다음엔 언제 볼까"를 누가 꺼냈는지 계속 기억에 남아요.',
+    online: '그 사람이 보낸 이모티콘 개수를 세고 있는 나를 발견해요.',
+    theyFirst: '알림이 뜨면 누구인지 확인하기 전에 그 사람 이름부터 찾아요.',
+    mutual: '"오늘은 내가 보냈으니 다음은 저쪽" 하고 조용히 세고 있어요.',
+    meFirst: '보내고 나서 10분은 폰을 뒤집어 놓고 안 봐요.',
+    fading: '마지막 대화를 몇 번이나 다시 읽었는지 세다가 지워요.',
+    deep: '답장을 쓰면서 그 사람이 뭘 궁금해할지 먼저 생각해요.',
+    polite: '"이 정도면 친절한 거지?" 하고 답장을 세 번 고쳐요.',
+    dry: '긴 답장을 다 쓰고 지우고, 결국 한 줄만 보내요.',
+    night: '밤에 온 메시지를 다음 날 아침에 다시 읽고, 그때 기분이 또 달라져요.',
+    special: '여럿이 있을 때 그 사람이 나한테만 한 말을 따로 기억해 둬요.',
+    same: '남들한테 하는 말투랑 나한테 하는 말투를 비교하고 있어요.',
+    brake: '최근에 내가 한 말 중에 뭐가 문제였는지 혼자 되짚어요.',
+    unsure: '그 사람 행동 하나하나를 장면으로 저장해두고 나중에 다시 꺼내봐요.'
+  };
+
+  /* 같은 상황에서 '그 사람'이 보이는 행동 — 소름 체크용 */
+  const SITU_TELL_YOU = {
+    group: '모임에서는 다들한테 고르게 말하는데, 끝나고 단톡에서 내 메시지에만 답이 늦어요.',
+    daily: '복도에서 마주치면 먼저 아는 척은 안 하는데, 내가 말을 걸면 웃으면서 한참 서 있어요.',
+    dup: '만나면 편한데, 다음 약속은 늘 내가 꺼내야 잡혀요.',
+    online: '이모티콘은 잘 보내는데, 만나자는 말에는 하루 뒤에 답해요.',
+    theyFirst: '별말 아닌 걸로 먼저 연락이 오고, 내가 답하면 그 대화를 하루는 끌고 가요.',
+    mutual: '내가 다음 날 안 보내면, 하루쯤 뒤에 그쪽에서 먼저 와요.',
+    meFirst: '내가 보내면 답은 잘 하는데, 먼저 보내는 날은 거의 없어요.',
+    fading: '내가 보낸 마지막 메시지에 답은 했는데, 거기서 대화가 끝났어요.',
+    deep: '내가 물어본 것보다 더 길게 답하고, 되묻는 질문이 꼭 하나 있어요.',
+    polite: '답장은 정중한데 질문이 없어서 대화가 거기서 끝나요.',
+    dry: '답장이 한 줄이고, 읽고도 몇 시간 뒤에 와요.',
+    night: '낮엔 무난한데 밤 11시가 넘으면 갑자기 사적인 얘기를 꺼내요.',
+    special: '여럿이 있을 때 내 말에만 반응이 한 박자 빠르고, 내 잔은 먼저 채워줘요.',
+    same: '모두에게 똑같이 다정해서, 내가 특별한지 알 수가 없어요.',
+    brake: '내가 한 발 다가가면 그만큼 한 발 물러나요.',
+    unsure: '친절하기는 한데, 그게 호감인지 원래 성격인지 구분이 안 돼요.'
+  };
   /* ---------------------------------------------------------
      4. 유틸
      --------------------------------------------------------- */
@@ -1294,37 +1536,50 @@
      9. 카드 1~4 문장 만들기
      --------------------------------------------------------- */
 
-  /* 한 사람을 한 문장으로 */
-  function personLine(p, who) {
-    const sp = STEM_PLAIN[p.dayStem.ko];
-    const bp = BRANCH_PLAIN[p.dayBranch.ko];
-    const el = ELEMENT_PLAIN[p.dayStem.el];
-    return '<b>' + who + '</b>' + part(who, '은', '는') + ' ' + esc(sp.face) + ' 관계에서는 ' + esc(bp.rel) + '이에요. 연애할 때는 ' + esc(el.love);
+  /* ---------------------------------------------------------
+     9-1. v5 근거 문장 — 기질(원인) → MBTI(표현) → 현실 행동(결과)
+     --------------------------------------------------------- */
+  function tempOf(p) { return TEMPER[p.dayStem.ko]; }
+  function feelOf(p) { return TEMPER_BRANCH[p.dayBranch.ko]; }
+  function layerOf(p) { return p.mbti ? MBTI_LAYER[p.mbti] : null; }
+  function pickTell(list, seed, salt) {
+    return list[(Math.abs(seed) + (salt || 0)) % list.length];
   }
 
-  function mbtiLine(p, who) {
-    if (!p.mbti) {
-      return '<b>' + who + ' MBTI</b>는 안 넣으셨으니, 이 카드는 타고난 기질과 지금 고르신 상황만으로 읽었어요.';
-    }
-    const b = MBTI_BLEND[p.mbti];
-    const t = MBTI_TYPES[p.mbti];
-    return '<b>' + who + ' ' + p.mbti + ' ' + esc(t.nick) + '</b> — ' + esc(b.short) + ' 쪽이에요. 그래서 ' + esc(b.move) + '.';
+  /* 한 사람의 기질을 '자연 원리 → 그래서 현실에서'로 풀어 주는 문단 */
+  function temperLine(p, who) {
+    const t = tempOf(p);
+    const b = feelOf(p);
+    const L = layerOf(p);
+    let s = '<b>' + who + '</b>' + part(who, '은', '는') + ' 태어난 날이 <b>‘' + t.img + '’</b> 쪽이에요. ' + esc(t.why) +
+      ' 태어난 날의 리듬도 <b>‘' + b.img + '’</b> — ' + esc(b.why);
+    if (L) s += ' 여기에 ' + p.mbti + '까지 얹으면 — ' + esc(L.why);
+    s += ' 그래서 ' + esc(t.cause);
+    return s;
+  }
+
+  /* 기질 + MBTI를 한 줄로 압축한 근거 줄 */
+  function tagMix(p, who) {
+    let s = who + ' = ‘' + tempOf(p).img + '’ 기질(' + tempOf(p).tag + ')';
+    if (p.mbti) s += ' × ' + p.mbti + '(' + MBTI_LAYER[p.mbti].tag + ')';
+    return s;
   }
 
   /* 카드 ① 나랑 진짜 잘 맞는 사람일까? */
   function cardChem(m) {
     const you = m.you, me = m.me;
-    const ybp = BRANCH_PLAIN[you.dayBranch.ko];
+    const yb = layerOf(you);
+    const mb = layerOf(me);
     const rel = m.rel, flow = m.flow;
-    const yb = you.mbti ? MBTI_BLEND[you.mbti] : null;
-    const mb = me.mbti ? MBTI_BLEND[me.mbti] : null;
+    const a = m.diag.answers;
 
     /* 왜 끌리는지 */
     const pullParts = [flow.pull];
     if (m.chem.known) pullParts.push(m.chem.notes[0] + '.');
     if (m.base.fills.length) {
-      pullParts.push('내 쪽에 잘 없는 <b>' + esc(EL_GAP[m.base.fills[0]]) + ' 결</b>이 그 사람에게 있어서, 그게 자꾸 눈에 들어와요.');
+      pullParts.push('내 쪽엔 <b>' + esc(EL_NAME[m.base.fills[0]]) + '</b>이 거의 없는데 그 사람에게는 있어요. 사람은 자기에게 없는 결을 가진 쪽을 자꾸 눈으로 찾거든요.');
     }
+    pullParts.push('끌리는 사람 앞에서 당신은 — ' + esc(SITU_TELL[a.tension]));
 
     /* 어디서 삐걱일까 */
     const rubParts = [flow.push, rel.rub];
@@ -1332,23 +1587,24 @@
       const meT = me.mbti ? me.mbti[2] : null;
       const youT = you.mbti ? you.mbti[2] : null;
       if (meT && youT && meT !== youT) {
-        rubParts.push('한 명은 해결부터 하고 싶고, 한 명은 공감부터 받고 싶어 해요. 이때 "조언 말고 들어줘" 한마디가 절반을 해결해요.');
+        rubParts.push('한 명은 해결부터 하고 싶고 한 명은 공감부터 받고 싶어 해요. 이때 "조언 말고 들어줘" 한마디가 절반을 해결해요.');
       }
     }
+    rubParts.push('당신 쪽에서 마찰이 커지는 순간은 — ' + esc(SITU_TELL[a.signal]));
 
     /* 둘이 만나면 */
     const moodParts = [rel.mood];
-    if (m.sip.initiative >= 5) moodParts.push('먼저 움직여주는 쪽이 상대라서, 가만히 있어도 흐름이 이어지는 편이에요.');
+    if (a.initiator === 'theyFirst') moodParts.push('먼저 움직여주는 쪽이 상대라서, 가만히 있어도 흐름이 이어지는 편이에요.');
     else moodParts.push('상대가 먼저 움직이는 편은 아니라서, 내가 한 번 트면 관계가 움직여요.');
-    if (yb) moodParts.push(esc(ybp.pace) + '. 그래서 만나면 ' + (you.mbti[0] === 'I' ? '조용하고 편안한 쪽' : '말이 많고 밝은 쪽') + '으로 흘러요.');
+    moodParts.push('만나면 실제로 이런 장면이 나와요 — ' + esc(pickTell(tempOf(you).tell, m.seed, 3)));
 
     const rows = [
       { n: '1', t: '왜 끌리는지', icon: '💗', body: pullParts,
-        ev: '내 쪽은 <b>' + esc(ELEMENT_PLAIN[me.dayStem.el].key) + '</b>' + (mb ? ' + ' + me.mbti : '') + ', 그 사람은 <b>' + esc(ELEMENT_PLAIN[you.dayStem.el].key) + '</b>' + (yb ? ' + ' + you.mbti : '') + '이고 두 기질이 서로 맞물리는 방향이 달라서예요.' },
+        ev: '이 네 가지가 겹쳐서 나온 결과예요. ' + esc(tagMix(me, '당신')) + ' / ' + esc(tagMix(you, '그 사람')) },
       { n: '2', t: '어디서 삐걱일 수 있는지', icon: '⚡', body: rubParts,
-        ev: '두 사람 사이의 결이 <b>' + esc(rel.name) + '</b>' + (yb ? '이고, 그 사람은 <b>' + you.mbti + '</b>라서예요.' : part(rel.name, '이기', '기') + ' 때문이에요.') },
+        ev: '두 사람의 결이 ‘' + esc(rel.name) + '’이고, 상대 기질이 ‘' + esc(tempOf(you).img) + '’' + part(tempOf(you).img, '이라서', '라서') + ' 그래요. ' + esc(tagMix(you, '그 사람')) },
       { n: '3', t: '둘이 만나면 어떤 분위기인지', icon: '🫧', body: moodParts,
-        ev: '두 사람 사이의 결이 <b>' + esc(rel.short) + '</b>이고, 지금 접점이 <b>' + esc(m.diag.pick.contact.label) + '</b>' + part(m.diag.pick.contact.label, '이라서예요.', '라서예요.') }
+        ev: '두 사람의 결(‘' + esc(rel.short) + '’) + 지금 접점(‘' + esc(m.diag.pick.contact.label) + '’) + 그 사람의 기질(‘' + esc(tempOf(you).img) + '’)이 겹친 결과예요.' }
     ];
 
     let html = '<div class="chem-top">' +
@@ -1356,6 +1612,13 @@
       '<div class="chem-grade"><b>' + esc(m.base.grade.name) + '</b><p>' + esc(m.base.grade.note) + '</p></div>' +
       '</div>' +
       '<div class="chem-bar"><i style="width:' + m.base.score + '%"></i></div>';
+
+    /* 두 사람의 기질 원리 — 근거를 먼저 보여줘요 */
+    html += '<div class="blk two">' +
+      '<p class="blk-p">' + temperLine(me, '나') + '</p>' +
+      '<p class="blk-p">' + temperLine(you, '그 사람') + '</p>' +
+      '<p class="ev"><span>근거</span>태어난 날의 기질(자연물 비유) + 태어난 날의 리듬 + MBTI 표현 방식. 세 가지를 이어서 읽었어요.' + ((me.mbti && you.mbti) ? '' : ' (MBTI를 비워둔 사람은 기질만으로 읽었어요.)') + ' ' + esc(tagMix(me, '당신')) + ' / ' + esc(tagMix(you, '그 사람')) + '</p>' +
+      '</div>';
 
     rows.forEach((r) => {
       html += '<div class="blk">' +
@@ -1365,102 +1628,142 @@
         '</div>';
     });
 
-    html += '<div class="blk two">' +
-      '<p class="blk-p">' + personLine(me, '나') + '</p>' +
-      '<p class="blk-p">' + personLine(you, '그 사람') + '</p>' +
-      '<p class="ev"><span>근거</span>생년월일로 보는 타고난 기질이에요. 여기에 MBTI와 지금 상황을 같이 얹어서 읽었어요.</p>' +
-      '</div>';
+    /* 소름 체크 — 당신 쪽 */
+    const mine = [tempOf(me).selfTell];
+    mine.push(mb ? mb.selfTell : '기질 자체가 조용한 쪽이라 말로는 잘 안 꺼내고, 혼자 정리하는 시간이 길어요.');
+    mine.push(SITU_TELL[a.contact]);
+    html += '<div class="blk"><div class="blk-t"><b>🔍 소름 체크 · 당신 쪽</b></div>' +
+      '<p class="blk-p">맞는 게 두 개 이상이면, 위 해석은 거의 그대로 맞아요.</p>' +
+      '<ul class="sore">' + mine.slice(0, 3).map((x) => '<li><span class="ck"></span><span>' + esc(x) + '</span></li>').join('') + '</ul>' +
+      '<p class="ev"><span>근거</span>당신의 ‘' + esc(tempOf(me).img) + '’ 기질' + (me.mbti ? ' + ' + me.mbti : '') + ' + 고르신 접점 상황(‘' + esc(m.diag.pick.contact.label) + '’)에서 나오는 행동이에요.</p></div>';
 
     return html;
+  }
+
+  /* 기질 + MBTI → 지금 행동으로 잇는 사슬 */
+  function youChain(m) {
+    const you = m.you;
+    const t = tempOf(you), b = feelOf(you), L = layerOf(you);
+    let s = '왜냐하면 그 사람은 <b>‘' + t.img + '’</b> 기질이라 ' + esc(t.why);
+    s += ' 태어난 날의 리듬도 <b>‘' + b.img + '’</b> 쪽이라 ' + esc(b.why);
+    if (L) s += ' 거기에 ' + you.mbti + part(you.mbti, '이라', '라') + ' ' + esc(L.why);
+    return s;
+  }
+
+  /* 본문에서 이미 쓴 근거는 빼고, 다른 각도의 근거 두 개를 골라요 */
+  function otherReasons(m, used) {
+    const all = [m.diag.signal.reason, m.diag.initiator.reason, m.diag.tension.reason, m.diag.contact.reason];
+    const out = [];
+    all.forEach((r) => {
+      if (r && r !== used && out.indexOf(r) === -1 && out.length < 2) out.push(r);
+    });
+    return out.join(' ');
   }
 
   /* 카드 ② 그 사람, 나한테 관심 있는 걸까? */
   function mindCopy(m) {
     const a = m.diag.answers;
     const you = m.you;
-    const yb = you.mbti ? MBTI_BLEND[you.mbti] : null;
-    const ybp = BRANCH_PLAIN[you.dayBranch.ko];
-    const mbtiBit = yb ? ('<b>' + you.mbti + '</b>' + part(you.mbti, '이라', '라') + ' ' + esc(yb.short) + ' 쪽이고, ') : '';
+    const L = layerOf(you);
     const sitBit = '지금 고르신 상황은 <b>‘' + esc(m.diag.pick.signal.label) + '’</b>' +
-      (a.initiator === 'theyFirst' ? ', 연락은 <b>‘상대가 먼저 자주 옴’</b>' : a.initiator === 'mutual' ? ', 연락은 <b>‘서로 번갈아 가며 옴’</b>' : '') + '이에요.';
+      (a.initiator === 'theyFirst' ? ', 연락은 <b>‘상대가 먼저 자주 옴’</b>' :
+       a.initiator === 'mutual' ? ', 연락은 <b>‘서로 번갈아 가며 옴’</b>' :
+       a.initiator === 'meFirst' ? ', 연락은 <b>‘내가 주로 먼저 함’</b>' :
+       ', 연락은 <b>‘뜸하거나 끊김’</b>') + '이에요.';
+    const key = youChain(m);
+
+    /* 지금 모습은 '누가 먼저 트는지'에서 갈라져요 */
+    const intoResult = a.initiator === 'theyFirst'
+      ? '그래서 겉으로 티를 안 내도 먼저 연락하고 먼저 챙기는 쪽으로 나와요.'
+      : a.initiator === 'mutual'
+        ? '그래서 연락이 번갈아 오가는 리듬이 이미 생겼어요.'
+        : a.initiator === 'meFirst'
+          ? '그래서 내가 보낸 연락에는 바로 반응하고, 만나면 챙기는 쪽으로 마음을 보여줘요.'
+          : '그래서 연락은 뜸해도 만나면 온도가 살아 있고, 사적인 얘기는 열려 있어요.';
+    const intoWhy = (a.initiator === 'theyFirst' || a.initiator === 'mutual')
+      ? m.diag.initiator.reason
+      : m.diag.signal.reason;
 
     if (m.mind.top === 'into') {
       return {
         label: '관심 있음',
         head: '그 사람, 지금 당신 쪽을 보고 있어요',
-        body: '겉으로는 티를 안 내도, 안에서 마음이 움직이고 있는 상태예요. ' + mbtiBit + sitBit + ' 여기까지 겹치면 우연이 아니에요. ' +
-          '이 사람은 ' + esc(ybp.rel) + '이라 마음이 생기면 ' + (a.tension === 'night' ? '특히 밤에 말이 길어지고, 낮에는 다시 조용해져요.' : '말보다 먼저 움직이는 쪽이에요.') ,
-        senseHead: '당신 촉, 맞아요',
-        sense: '“뭔가 있다”고 느낀 그 감각에 근거가 있어요. ' + esc(m.diag.initiator.reason) + ' ' + esc(m.diag.signal.reason)
+        body: key + ' ' + intoResult + ' ' + esc(intoWhy) +
+          (a.signal === 'same' ? ' 다만 모두에게 같은 톤이라, 관심의 근거는 태도보다 연락 빈도와 대화 쪽이에요.' : '') + ' ' + sitBit,
+        senseHead: a.signal === 'unsure' ? '아직 모르셔도, 신호는 나오고 있어요' : '당신 촉, 맞아요',
+        sense: (a.signal === 'unsure' ? '감이 안 잡힌다고 하셨지만, ' : '“뭔가 있다”고 느낀 그 감각에 근거가 있어요. ') + esc(otherReasons(m, intoWhy))
       };
     }
     if (m.mind.top === 'hes') {
+      const hesWhy = a.signal === 'brake' ? m.diag.signal.reason : m.diag.tension.reason;
       return {
         label: '좋아하는데 망설이는 중',
         head: '좋아하는데, 아직 못 정하고 있어요',
-        body: '마음이 없는 게 아니라 결정을 못 한 상태예요. ' + mbtiBit + sitBit + ' 이 사람은 ' + esc(ybp.rel) + '이라 ' +
-          '마음이 있어도 표현하기 전에 한 번 더 재요. 그래서 겉으로 보면 무관심과 구분이 안 돼요.',
+        body: key + ' 그래서 마음이 없는 게 아니라 아직 결정을 못 한 상태가 돼요. ' +
+          esc(hesWhy) + ' ' + sitBit,
         senseHead: '당신 촉은 반쯤 맞아요',
-        sense: '“좋아하는 것 같기도, 아닌 것 같기도 하다”는 느낌이 정확해요. ' + esc(m.diag.signal.reason) + ' 여기에 ' + esc(m.diag.initiator.reason)
+        sense: '“좋아하는 것 같기도, 아닌 것 같기도 하다”는 느낌이 정확해요. ' + esc(otherReasons(m, hesWhy))
       };
     }
     return {
       label: '편한 사람으로 보는 중',
       head: '지금은 편한 사람 쪽에 있어요',
-      body: '이 사람 머릿속에서 당신은 “좋은 사람, 편한 사람”에 가까워요. ' + mbtiBit + sitBit + ' ' +
-        '이 사람은 ' + esc(ybp.rel) + '이라 좋아해도 먼저 티를 내지 않아요. 그래서 애매함이 오래 이어져요.',
+      body: key + ' 그래서 좋아해도 먼저 티를 안 내고, 관계의 이름이 안 붙은 채로 이어져요. ' +
+        esc(m.diag.contact.reason) + ' ' + sitBit,
       senseHead: '답답한 그 느낌, 착각 아니에요',
-      sense: '느끼는 게 이상한 게 아니에요. ' + esc(m.diag.tension.reason) + ' ' + esc(m.diag.contact.reason)
+      sense: '느끼는 게 이상한 게 아니에요. ' + esc(otherReasons(m, m.diag.contact.reason))
     };
   }
 
   function behaviorNotes(m) {
     const a = m.diag.answers;
     const y = m.you;
-    const yb = y.mbti ? MBTI_TYPES[y.mbti] : null;
-    const ybl = y.mbti ? MBTI_BLEND[y.mbti] : null;
-    const ybp = BRANCH_PLAIN[y.dayBranch.ko];
-    const el = ELEMENT_PLAIN[y.dayStem.el];
+    const t = tempOf(y), b = feelOf(y), L = layerOf(y);
     const out = [];
 
     if (a.tension === 'night') {
-      const nightType = (y.dayBranch.ko === '자' || y.dayBranch.ko === '해');
       out.push({ q: '밤에는 다정한데 낮에는 조용한 이유',
-        a: (nightType
-            ? '이 사람은 밤에 마음이 깊어지는 편이에요. 그래서 낮에는 주변 사람과 같은 톤으로 돌아가면서 온도가 낮게 보여요. 마음이 식어서가 아니에요.'
-            : '낮에는 생활 모드, 밤에는 마음 모드로 바뀌는 타입이에요. 그래서 낮에는 주변 사람과 같은 톤으로 돌아가면서 온도가 낮게 보여요. 마음이 식어서가 아니에요.') +
-          (y.mbti && y.mbti[0] === 'I' ? ' ' + y.mbti + '라 사람 많은 자리에서는 더 조용해져요.' : '') });
+        a: '낮에는 사람들 사이에서 생활 모드로 돌아가고, 밤에 혼자 남으면 마음 모드로 바뀌어요. ' + esc(b.why) +
+          ' 그래서 낮의 그 사람은 온도가 낮게 보이는데, 마음이 식어서가 아니라 시간대가 달라서예요.' +
+          (L && y.mbti[0] === 'I' ? ' 여기에 ' + y.mbti + '라 사람 많은 자리에서는 더 조용해져요.' : '') });
     }
     if (a.tension === 'dry') {
       out.push({ q: '답장이 짧고 느린 이유',
-        a: '대화를 “처리”하는 습관이거나, 긴 답장이 부담인 경우예요. ' + (yb ? esc(yb.contact) : '') + ' 짧게 보내면 오히려 반응이 돌아와요.' });
+        a: (L ? esc(L.why) : '그 사람은 <b>‘' + b.img + '’</b> 쪽이라 ' + esc(b.why)) +
+          ' 그래서 긴 답장을 읽고 답하는 데 에너지가 들고, 짧게 보내면 오히려 반응이 돌아와요.' });
     }
     if (a.signal === 'brake') {
       out.push({ q: '얼굴 보면 거리를 두는 이유',
-        a: '호감이 없어서보다, 최근에 선을 넘었다고 느꼈을 때 나오는 반응이에요. ' + (ybl ? '특히 ' + y.mbti + '는 확신이 안 서면 한 걸음 물러나요.' : '그 사람은 ' + esc(el.key) + '이라 확신이 서기 전에 거리를 확인해요.') });
+        a: '호감이 없어서보다 확신이 안 섰을 때 나오는 반응이에요. ' + esc(t.cause) +
+          (L ? ' 여기에 ' + y.mbti + '까지 겹치면 확신이 설 때까지 한 걸음 물러나는 쪽이에요.' : '') });
     }
     if (a.initiator === 'meFirst' || a.initiator === 'fading') {
       out.push({ q: '내가 연락하면 받아만 주는 이유',
-        a: '피하는 게 아니라 굳이 애쓸 필요를 못 느끼는 거예요. 그 사람 입장에서는 “이미 이어지고 있는 관계”라서요.' });
+        a: '피하는 게 아니라 굳이 애쓸 필요를 못 느끼는 거예요. ' + (L ? esc(L.why) + ' ' : '') +
+          '그래서 이미 이어지고 있는 관계라고 생각하고, 새로 트는 일에는 힘을 쓰지 않아요.' });
     }
     if (a.signal === 'same') {
       out.push({ q: '모두에게 똑같이 대하는데 나만 다르게 느껴지는 이유',
-        a: '기본 태도가 모두에게 비슷한 편이에요. ' + (ybl ? esc(ybl.short) + ' 쪽이라 더 그래요.' : '') + ' 차이는 말의 양보다 “먼저 묻는지”에서 나와요.' });
+        a: '기본 태도가 모두에게 비슷한 편이에요. ' + (L ? esc(L.why) + ' ' : '') +
+          '차이는 말의 양보다 "먼저 묻는지"에서 나와요.' });
     }
     if (a.signal === 'special') {
       out.push({ q: '티는 안 내는데 자꾸 신경 쓰이는 이유',
-        a: '말로 표현하기 전에 태도로 먼저 새는 타입이에요. ' + (ybl ? esc(ybl.move) + '.' : '') });
+        a: '말로 표현하기 전에 태도로 먼저 새는 타입이에요. ' + esc(t.cause) + (L ? ' ' + esc(L.tell) : '') });
     }
     if (a.initiator === 'theyFirst' && a.tension === 'polite') {
       out.push({ q: '먼저 연락은 오는데 대화가 얕은 이유',
-        a: '호감의 기본값은 있는데 아직 조심하는 중이에요. 사적인 질문을 하나 보태면 톤이 바뀌어요.' });
+        a: '호감의 기본값은 있는데 아직 조심하는 중이에요. ' + esc(t.why) +
+          ' 그래서 사적인 질문을 하나 보태면 톤이 바로 바뀌어요.' });
     }
     if (a.signal === 'unsure') {
       out.push({ q: '아직 감이 안 잡히는 이유',
-        a: '신호가 없어서가 아니라 접점이 얇아서예요. 관찰 횟수가 부족한 거예요.' });
+        a: '신호가 없어서가 아니라 접점이 얇아서예요. ' + esc(b.why) + ' 그래서 감정보다 관찰 횟수를 늘리는 게 먼저예요.' });
     }
-    const generic = (ybl ? '말보다 행동으로 마음을 보여주는 편이에요. ' : '') + '타고난 기질로는 ' + esc(el.inside) + '.';
-    if (out.length < 3) out.push({ q: '이 사람이 마음을 보여주는 방식', a: generic });
+    if (out.length < 3) {
+      out.push({ q: '이 사람이 마음을 보여주는 방식',
+        a: esc(pickTell(t.tell, m.seed, 0)) + (L ? ' ' + esc(L.tell) : '') });
+    }
 
     return out.slice(0, 3);
   }
@@ -1475,6 +1778,9 @@
     const c = mindCopy(m);
     const words = mindWords(m);
     const notes = behaviorNotes(m);
+    const a = m.diag.answers;
+    const you = m.you;
+    const t = tempOf(you), b = feelOf(you), L = layerOf(you);
 
     let html = '<div class="mind-badge"><span class="mb-dot"></span>그 사람 머릿속: <b>' + esc(c.label) + '</b></div>' +
       '<div class="mind-split">' +
@@ -1484,7 +1790,7 @@
       '</div>' +
       '<h3 class="mind-head">' + esc(c.head) + '</h3>' +
       '<p class="mind-lead">' + c.body + '</p>' +
-      '<p class="ev"><span>근거</span>생년월일로 보는 기질 + MBTI + 4문항에서 고르신 상황을 같이 봤어요.</p>';
+      '<p class="ev"><span>근거</span>그 사람의 ‘' + esc(t.img) + '’ 기질 → 태어난 날의 리듬(‘' + esc(b.img) + '’) → ' + (you.mbti ? you.mbti + ' 표현 방식' : '표현 방식은 기질로만') + '. 이 세 단을 이어서 읽었어요.</p>';
 
     html += '<div class="sense-box">' +
       '<div class="sense-head">🔮 ' + esc(c.senseHead) + '</div>' +
@@ -1499,7 +1805,16 @@
     notes.forEach((n) => {
       html += '<div class="why-row"><b>' + esc(n.q) + '</b><p>' + n.a + '</p></div>';
     });
-    html += '<p class="ev"><span>근거</span>위 세 가지를 겹쳐서 읽었어요 — 기질, MBTI 표현 방식, 그리고 지금 고르신 상황이에요.</p></div>';
+    html += '<p class="ev"><span>근거</span>위 행동들은 탄생일의 기질(‘' + esc(t.img) + '’)과 그날의 리듬(‘' + esc(b.img) + '’), ' + (L ? you.mbti + '의 표현 방식' : '지금 고르신 상황') + '에서 하나씩 따라 나온 거예요.</p></div>';
+
+    /* 소름 체크 — 그 사람 쪽 */
+    const his = [pickTell(t.tell, m.seed, 1)];
+    his.push(L ? L.tell : ('마음의 리듬이 ‘' + b.img + '’ 쪽이라 ' + b.why));
+    his.push(SITU_TELL_YOU[a.signal === 'unsure' ? a.tension : a.signal]);
+    html += '<div class="blk"><div class="blk-t"><b>🫣 이 사람, 이런 모습 본 적 있죠?</b></div>' +
+      '<p class="blk-p">세 개 중 하나만 본 적 있어도, 위 해석은 거의 맞아요.</p>' +
+      '<ul class="sore">' + his.slice(0, 3).map((x) => '<li><span class="ck"></span><span>' + esc(x) + '</span></li>').join('') + '</ul>' +
+      '<p class="ev"><span>근거</span>그 사람의 ‘' + esc(t.img) + '’ 기질' + (you.mbti ? ' + ' + you.mbti : '') + ' + 고르신 상황(‘' + esc(m.diag.pick.signal.label) + '’)에서 나오는 행동이에요.</p></div>';
 
     /* 내가 고른 상황 요약 */
     html += '<div class="picked">' +
@@ -1522,7 +1837,7 @@
   }
 
   function cardContact(m) {
-    const yb = m.you.mbti ? MBTI_TYPES[m.you.mbti] : null;
+    const yb = layerOf(m.you);
     const ybp = BRANCH_PLAIN[m.you.dayBranch.ko];
     const slot = TIME_SLOT[m.you.dayBranch.ko];
     const weekend = slot.time.indexOf('주말') > -1;
@@ -1547,9 +1862,9 @@
       '<div class="g-why">' + esc(slot.why) + '</div></div>';
 
     html += '<div class="blk"><div class="blk-t"><b>⏰ 언제, 얼마나 기대하면 될까</b></div>' +
-      '<div class="why-row"><b>연락 텀은 이 정도</b><p>' + esc(ybp.pace) + '. ' + (yb ? esc(yb.contact) : '') + '</p></div>' +
+      '<div class="why-row"><b>연락 텀은 이 정도</b><p>' + esc(ybp.pace) + '. 그 사람의 마음 리듬이 <b>‘' + esc(feelOf(m.you).img) + '’</b> 쪽이라 ' + esc(feelOf(m.you).why) + (yb ? ' 여기에 ' + m.you.mbti + '라 ' + esc(yb.why) : '') + '</p></div>' +
       '<div class="why-row"><b>확률이 이렇게 나온 이유</b><p>' + esc(m.diag.initiator.probWhy) + '</p></div>' +
-      '<p class="ev"><span>근거</span>그 사람의 연락 리듬(생년월일) + ' + (yb ? 'MBTI 표현 방식 + ' : '') + '고르신 상황 4개를 같이 계산했어요.</p></div>';
+      '<p class="ev"><span>근거</span>그 사람의 마음 리듬(‘' + esc(feelOf(m.you).img) + '’) + ' + (yb ? m.you.mbti + '의 연락 방식(' + esc(yb.tag) + ') + ' : '') + '고르신 상황 4개. 이 세 가지를 같이 계산했어요.</p></div>';
 
     return html;
   }
@@ -1577,6 +1892,19 @@
     cold: { label: '부담 없는 한 마디', text: '"바쁘면 답장 안 해도 돼. 그냥 생각나서."' }
   };
 
+  const ACTION_FIT = {
+    brake: '확답을 요구하지 않고 취향 하나를 기억해주는 것',
+    timing: '내가 장면을 정해서 가볍게 제안하는 것',
+    aligned: '다음 약속을 먼저 잡아주는 것',
+    quiet: '목적 없는 짧은 시간을 같이 만드는 것',
+    heat: '속도를 맞추자고 한 번 말해두는 것',
+    friction: '농담의 선을 한 칸 뒤로 물리는 것',
+    slow: '둘만 볼 자리를 만들어주는 것',
+    cold: '마주칠 때 1분을 확실하게 인사하는 것',
+    first: '받기만 하지 않고 먼저 한 번 보내는 것',
+    cut: '연락을 잠시 멈추고 마주칠 때 한 번 인사하는 것'
+  };
+
   function cardAction(m) {
     const a = m.diag.answers;
     const yb = m.you.mbti ? MBTI_BLEND[m.you.mbti] : null;
@@ -1590,10 +1918,13 @@
     const weekend = slot.time.indexOf('주말') > -1;
     const day = (weekend ? ['토', '일'] : ['월', '화', '수', '목', '금'])[m.seed % (weekend ? 2 : 5)];
     const slotTime = slot.time.replace(/^주말\s*/, '');
+    let fitKey = m.judge.key;
     if ((m.judge.key === 'timing' || m.judge.key === 'aligned') && a.initiator === 'theyFirst') {
       oneThing = '이번 주 ' + day + '요일 ' + slotTime + ', 받기만 하지 말고 먼저 한 번 보내기. 케미가 좋은 조합은 그 한 번이 온도를 확 올려요.';
+      fitKey = 'first';
     } else if (m.phase.key === 'cut') {
       oneThing = '이번 주는 연락하지 말고, 마주칠 때 1분 인사 한 번. 다시 이어지는 건 그 1분에서 시작해요.';
+      fitKey = 'cut';
     }
 
     /* 금지 행동 */
@@ -1626,6 +1957,9 @@
     let html = '<div class="onething-box">' +
       '<div class="ot-label">오늘 당장 할 단 하나</div>' +
       '<p class="ot-text">' + esc(oneThing) + '</p>' +
+      '<p class="ot-why">왜 이걸 먼저 하냐면 — 그 사람은 <b>‘' + esc(tempOf(m.you).img) + '’</b> 기질이라 ' + esc(tempOf(m.you).cause) +
+        (m.you.mbti ? ' 거기에 ' + m.you.mbti + part(m.you.mbti, '이라', '라') + ' ' + esc(layerOf(m.you).why) : '') +
+        ' 그래서 이 사람에게는 ' + esc(ACTION_FIT[fitKey] || ACTION_FIT.slow) + part(ACTION_FIT[fitKey] || ACTION_FIT.slow, '이', '가') + ' 제일 잘 먹혀요.</p>' +
       '<p class="ot-sub">이 하나만 해도 이번 주는 충분해요.</p>' +
       '</div>';
 
@@ -1636,7 +1970,9 @@
 
     html += '<div class="blk"><div class="blk-t"><b>🚫 절대 하면 안 되는 행동</b></div>' +
       '<ul class="dont-list">' + donts.map((d) => '<li><span class="x">✕</span><span>' + esc(d) + '</span></li>').join('') + '</ul>' +
-      '<p class="ev"><span>근거</span>그 사람이 선을 긋는 지점(' + (yb ? m.you.mbti + ' 성향' : '타고난 기질') + ')과 지금 고르신 상황에서 나왔어요.</p></div>';
+      '<p class="ev"><span>근거</span>그 사람이 선을 긋는 지점은 ‘' + esc(tempOf(m.you).img) + '’ 기질(' + esc(tempOf(m.you).tag) + ')' +
+        (m.you.mbti ? ' + ' + m.you.mbti + '가 ' + esc(MBTI_TYPES[m.you.mbti].avoid) + part(MBTI_TYPES[m.you.mbti].avoid, '을', '를') + ' 싫어한다는 점' : '') +
+        ' + 고르신 상황(‘' + esc(m.diag.pick.signal.label) + '’)에서 나왔어요.</p></div>';
 
     html += '<div class="blk"><div class="blk-t"><b>📅 앞으로 4주 흐름</b></div>' +
       '<div class="weeks">' + weeks.map((w) => '<div class="week"><span class="week-n">' + w.n + '</span><div><b>' + esc(w.title) + '</b><p>' + esc(w.body) + '</p></div></div>').join('') + '</div>' +
@@ -1690,9 +2026,9 @@
       '<p class="chemi-sub">' + esc(m.title.sub) + '</p>' +
       '<p class="chemi-verdict">' + m.verdict + '</p>' +
       '<div class="duo">' +
-        '<div class="duo-person"><div class="duo-role">나</div><div class="duo-name">' + esc(myChip) + '</div><div class="duo-meta">' + (m.me.mbti || 'MBTI 모름') + ' · ' + esc(ELEMENT_PLAIN[m.me.dayStem.el].key) + '</div></div>' +
+        '<div class="duo-person"><div class="duo-role">나</div><div class="duo-name">' + esc(myChip) + '</div><div class="duo-meta">‘' + esc(tempOf(m.me).img) + '’ 기질' + (m.me.mbti ? ' · ' + m.me.mbti : '') + '</div></div>' +
         '<div class="duo-x">×</div>' +
-        '<div class="duo-person"><div class="duo-role">그 사람</div><div class="duo-name">' + esc(youChip) + '</div><div class="duo-meta">' + (m.you.mbti || 'MBTI 모름') + ' · ' + esc(ELEMENT_PLAIN[m.you.dayStem.el].key) + '</div></div>' +
+        '<div class="duo-person"><div class="duo-role">그 사람</div><div class="duo-name">' + esc(youChip) + '</div><div class="duo-meta">‘' + esc(tempOf(m.you).img) + '’ 기질' + (m.you.mbti ? ' · ' + m.you.mbti : '') + '</div></div>' +
       '</div>' +
     '</section>';
   }
@@ -1722,7 +2058,7 @@
     }
 
     html += '<p class="footnote"><b>어떻게 계산했어요?</b><br>' +
-      '생년월일로는 타고난 기질과 관계에서의 결을, MBTI로는 표현 방식과 연락 스타일을 봤어요. 여기에 4문항에서 고르신 지금 상황을 얹어서, 상대의 마음·연락·행동을 한 번에 풀었어요. ' +
+      '태어난 날의 기질을 자연물(나무·불·흙·쇠·물)에 빗대어 읽고, 그 기질이 어떤 성격으로 나타나는지 → MBTI로는 그 성격이 밖으로 나오는 방식 → 4문항으로는 지금 상황을 얹어서, 상대의 마음·연락·행동을 한 줄기로 풀었어요. ' +
       '기질은 태어난 날의 전통적인 계산 방식을 참고했고, 같은 입력이면 항상 같은 결과가 나와요. 재미로 보는 콘텐츠예요.</p>';
 
     if (BETA_FREE_MODE) html += renderShare();
