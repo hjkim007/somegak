@@ -7,3 +7,6 @@ screenshot-*.jpg
 .DS_Store
 Thumbs.db
 *.swp
+
+# 로컬 빌드/테스트 스크래치
+_build/

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2A1523">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>썸각 — 사주×MBTI 썸·속마음 판독기</title>
-<meta name="description" content="생년월일과 MBTI만 넣으면, 사주 일주·오행과 MBTI 케미로 상대의 속마음 온도와 연락 타이밍을 읽어드려요.">
+<meta name="description" content="생년월일과 MBTI만 넣으면, 타고난 성향과 MBTI 케미로 상대의 속마음과 연락 타이밍을 읽어드려요.">
 <meta property="og:title" content="썸각 — 사주×MBTI 썸·속마음 판독기">
 <meta property="og:description" content="그 사람, 나를 어떻게 보고 있을까? 30초면 속마음 온도가 나와요.">
 <meta property="og:type" content="website">
@@ -32,9 +32,9 @@
     <section class="hero-intro">
       <p class="eyebrow">30초면 끝</p>
       <h1>그 사람, 나를<br><em>어떻게</em> 보고 있을까?</h1>
-      <p class="lede">생년월일(양력·음력)과 MBTI, <strong>4문항</strong>만 더하면 사주 일주·오행과 MBTI 케미를 한 번에 엮어서 상대의 <strong>속마음 온도</strong>와 지금 할 행동까지 읽어드려요.</p>
+      <p class="lede">생년월일(양력·음력)과 MBTI, <strong>4문항</strong>만 더하면 타고난 성향과 MBTI, 지금 상황을 한 번에 엮어서 상대의 <strong>속마음</strong>과 지금 할 행동까지 읽어드려요.</p>
       <div class="hero-tags">
-        <span>사주×MBTI 기본 궁합</span><span>4문항 상황 판정</span><span>속마음 온도</span>
+        <span>타고난 성향 × MBTI</span><span>4문항 상황 읽기</span><span>속마음 온도</span>
       </div>
     </section>
 
@@ -42,7 +42,7 @@
       <section class="card person-card">
         <div class="p-head">
           <div class="p-title"><span class="p-emoji">🙋‍♀️</span> 나</div>
-          <div class="pillar-chip" id="me-pillar">생년월일을 넣으면 일주가 나와요</div>
+          <div class="pillar-chip" id="me-pillar">생년월일을 넣으면 성향이 나와요</div>
         </div>
         <div class="date-row" data-person="me">
           <input class="date-input" id="me-date" type="text" inputmode="numeric" maxlength="10"
@@ -68,7 +68,7 @@
       <section class="card person-card">
         <div class="p-head">
           <div class="p-title"><span class="p-emoji">💌</span> 그 사람</div>
-          <div class="pillar-chip" id="you-pillar">생년월일을 넣으면 일주가 나와요</div>
+          <div class="pillar-chip" id="you-pillar">생년월일을 넣으면 성향이 나와요</div>
         </div>
         <div class="date-row" data-person="you">
           <input class="date-input" id="you-date" type="text" inputmode="numeric" maxlength="10"
@@ -104,7 +104,7 @@
       <p class="form-error" id="form-error" role="alert" hidden></p>
 
       <button type="submit" class="cta" id="submit-btn">
-        내 속마음 온도 확인하기 <span class="cta-arrow">→</span>
+        그 사람 속마음 확인하기 <span class="cta-arrow">→</span>
       </button>
       <p class="fineprint">입력한 정보는 서버로 전송되지 않고 이 브라우저 안에서만 계산돼요.</p>
     </form>
