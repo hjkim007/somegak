@@ -77,6 +77,13 @@ const PAYMENT_CONFIG = {
 
 화면 캡처(`screenshot-*.png`)는 로컬 테스트용이라 `.gitignore` 로 저장소에서 제외합니다.
 
+## 배포
+
+- 저장소: https://github.com/hjkim007/somegak (public, `main`)
+- 라이브: https://hjkim007.github.io/somegak/ — GitHub Pages `Deploy from a branch` → `main` / `/ (root)`
+- 배포 스크립트: `.deploy-pages.sh` (저장소 push + Pages API 활성화 시도)
+- Pickle의 GitHub 연결 토큰은 GitHub App **설치 토큰**이라 ① 사용자 계정에 저장소 생성(`POST /user/repos`) ② Pages 설정 API ③ `.github/workflows` 푸시가 모두 `Resource not accessible by integration`으로 막힙니다. 저장소 생성과 Pages 켜기는 사람이 GitHub 화면에서 한 번 해야 하고, 이후 코드 푸시는 자동으로 됩니다.
+
 ## 알려진 한계
 
 - 클라이언트 전용이라 코드 검증을 우회할 수 있습니다. 매출이 나오면 서버 검증 또는 PG 연동으로 옮기세요.
