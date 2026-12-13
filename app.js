@@ -439,6 +439,12 @@
     { key: 'balanced', name: '서로 트고 대화도 깊은 균형 조합',
       when: (a) => a.initiator === 'mutual' && a.tension === 'deep',
       text: '관계가 실제로 움직일 수 있는 구간이에요. 상대도 지금 계산 중이에요. 내가 방향을 먼저 정하면 상대가 따라와요.' },
+    { key: 'mutual-night', name: '서로 트는데 밤에만 사적인 얘기가 오가는 조합',
+      when: (a) => a.initiator === 'mutual' && a.tension === 'night',
+      text: '낮엔 무난한데 밤에만 대화가 깊어지는 조합이에요. 감정은 올라오는데 관계의 이름이 안 붙는 상태라, 다음 날 낮에 이어지는 대화가 진짜 신호예요.' },
+    { key: 'they-night', name: '상대가 먼저 오고 밤에만 마음이 열리는 조합',
+      when: (a) => a.initiator === 'theyFirst' && a.tension === 'night',
+      text: '상대가 먼저 오는데 사적인 얘기는 밤에만 나오는 조합이에요. 낮에 이 신호가 한 번이라도 이어지면 이건 거의 확정이에요.' },
     { key: 'default', name: '아직 판이 안 짜인 조합',
       when: () => true,
       text: '신호가 한 방향으로 모이지 않아요. 지금은 해석보다 관찰이 먼저예요. 일주일만 신호를 세어보면 답이 나와요.' }
@@ -1220,7 +1226,7 @@
     });
     reasons.push({
       tag: '현실', cls: 'c',
-      text: '<b>' + esc(phase.name) + '</b>. ' + esc(diag.flag.text)
+      text: '<b>' + esc(phase.name) + '</b>. ' + esc(diag.flag.key === 'default' ? phase.short : diag.flag.text)
     });
     reasons.push({
       tag: '사주', cls: '',
