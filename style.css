@@ -223,6 +223,68 @@ h1 em{
   margin-right:7px;display:inline-block;
 }
 
+/* ---------- 상황 진단 4문항 ---------- */
+.diag-card{padding-bottom:15px}
+.diag-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.diag-head .field-label.big{margin:0}
+.diag-sub{margin:6px 0 13px;font-size:11px;line-height:1.55;color:var(--muted);letter-spacing:-.01em}
+.diag-count{
+  flex:0 0 auto;font-size:10.5px;font-weight:800;letter-spacing:.02em;
+  color:var(--rose-deep);background:var(--rose-tint);
+  border:1px solid rgba(201,60,96,.2);padding:4px 9px;border-radius:999px;
+  font-variant-numeric:tabular-nums;transition:.2s;
+}
+.diag-count.done{
+  background:linear-gradient(135deg,#E45B7E,#A9284C);color:#fff;border-color:transparent;
+}
+.diag-q{padding:12px 0 13px;border-top:1px dashed rgba(120,80,95,.16);transition:.2s}
+.diag-q:first-child{border-top:0;padding-top:3px}
+.dq-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:9px}
+.dq-no{
+  flex:0 0 auto;width:19px;height:19px;border-radius:50%;margin-top:1px;
+  background:var(--bg);border:1px solid var(--line);color:var(--muted);
+  font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;
+  transition:.2s;
+}
+.dq-tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dq-tt b{font-size:13px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}
+.dq-tt span{font-size:10.5px;color:var(--muted);letter-spacing:-.01em}
+.dq-mark{
+  flex:0 0 auto;width:17px;height:17px;border-radius:50%;
+  background:var(--rose);color:#fff;font-size:10px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transform:scale(.55);transition:.22s;margin-top:2px;
+}
+.diag-q.is-done .dq-mark{opacity:1;transform:none}
+.diag-q.is-done .dq-no{background:var(--rose-tint);border-color:rgba(201,60,96,.3);color:var(--rose-deep)}
+.diag-opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.opt{
+  position:relative;min-height:46px;padding:9px 11px 9px 24px;
+  text-align:left;border-radius:12px;border:1px solid var(--line);background:#fff;
+  font-family:var(--font);font-size:11.5px;line-height:1.42;font-weight:600;
+  color:var(--ink-soft);letter-spacing:-.025em;cursor:pointer;
+  transition:transform .12s,background .16s,border-color .16s,color .16s,box-shadow .16s;
+}
+.opt::before{
+  content:'';position:absolute;left:9px;top:50%;transform:translateY(-50%);
+  width:8px;height:8px;border-radius:50%;
+  border:1.5px solid rgba(140,110,125,.35);background:transparent;transition:.16s;
+}
+.opt:active{transform:scale(.98)}
+.opt.is-on{
+  background:var(--rose-tint);border-color:rgba(201,60,96,.45);color:var(--rose-deep);
+  box-shadow:0 8px 18px -14px rgba(201,60,96,.9);
+}
+.opt.is-on::before{background:var(--rose);border-color:var(--rose);box-shadow:0 0 0 3px rgba(201,60,96,.14)}
+.diag-q.is-missing .diag-opts{animation:nudge .42s}
+.diag-q.is-missing .diag-opts .opt{border-color:rgba(201,60,96,.4);background:#FFFAFB}
+.diag-warn{
+  margin:12px 0 0;padding:10px 12px;border-radius:12px;
+  background:var(--rose-tint);border:1px solid rgba(201,60,96,.2);
+  color:#8A2A46;font-size:11.5px;line-height:1.55;font-weight:600;letter-spacing:-.01em;
+}
+.diag-warn[hidden]{display:none}
+
 /* ---------- cta ---------- */
 .cta{
   display:flex;align-items:center;justify-content:center;gap:8px;
@@ -335,6 +397,28 @@ h1 em{
 .duo-name{font-size:13.5px;font-weight:800;letter-spacing:-.02em;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .duo-meta{font-size:10.5px;color:#C9A6B3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .duo-x{font-size:13px;color:#F29AB0;opacity:.9;font-weight:700}
+
+/* 상황 진단 요약 (결과) */
+.diag-summary{
+  margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  padding:15px 17px 16px;box-shadow:var(--shadow);
+}
+.dg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.dg-kicker{font-size:13px;font-weight:800;letter-spacing:-.025em}
+.dg-badge{
+  font-size:9.5px;font-weight:800;color:var(--rose-deep);
+  background:var(--rose-tint);border:1px solid rgba(201,60,96,.18);
+  padding:3px 7px;border-radius:999px;
+}
+.dg-rows{display:grid;gap:1px;background:rgba(120,80,95,.11);border-radius:12px;overflow:hidden}
+.dg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;background:var(--bg)}
+.dg-l{flex:0 0 auto;font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:-.01em}
+.dg-v{font-size:11.5px;font-weight:700;color:var(--ink);text-align:right;letter-spacing:-.025em}
+.dg-read{margin:12px 0 0;font-size:13.5px;font-weight:800;line-height:1.5;color:var(--ink);letter-spacing:-.03em}
+.dg-flag{
+  margin:7px 0 0;font-size:11.5px;line-height:1.68;color:var(--ink-soft);letter-spacing:-.015em;
+  background:var(--bg);border-radius:11px;padding:10px 12px;
+}
 
 /* free insight */
 .insight-card{
@@ -621,6 +705,7 @@ h1 em{
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-5px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+@keyframes nudge{0%,100%{transform:none}30%{transform:translateX(-4px)}60%{transform:translateX(3px)}}
 
 .view-result-enter{animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
 

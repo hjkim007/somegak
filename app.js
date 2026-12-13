@@ -213,40 +213,256 @@
   const MBTI_CODES = Object.keys(MBTI_TYPES);
 
   /* ---------------------------------------------------------
-     3. 관계 상황
+     3. 상황 진단 — 4문항 객관식
      --------------------------------------------------------- */
-  const SITUATIONS = [
-    { key: 'group', label: '단톡·모임에서만 봄', mod: -6, init: -8,
-      short: '접점이 적어 신호가 흐릿한 구간',
-      reason: '모임에서는 원래 "여럿 중 하나"로 행동해요. 그 자리에서의 다정함은 호감이어도 확신은 아니에요. 지금 부족한 건 감정이 아니라 둘만 있을 기회예요.',
-      avoid: '모임 단톡에서 은근히 티 내기',
-      point: '모임이 끝난 뒤 1:1로 이어지는지가 진짜 신호예요.' },
-    { key: 'sometimes', label: '가끔 먼저 연락 옴', mod: 8, init: 14,
-      short: '호감은 있는데 아직 확신이 없는 구간',
-      reason: '상대가 먼저 트는 횟수가 곧 온도예요. 지금은 호감은 있지만 "내 사람"으로 확정되지 않은 상태라, 답장의 길이보다 질문이 들어있는지를 보세요.',
-      avoid: '답장 시간으로 마음 추측하기',
-      point: '짧아도 질문이 있으면 관심, 길어도 질문이 없으면 정리 중이에요.' },
-    { key: 'fading', label: '연락이 뜸해짐', mod: -9, init: -12,
-      short: '온도가 내려간 게 아니라 조절 중인 구간',
-      reason: '뜸해진 이유는 두 가지 중 하나예요. 진짜 바빠서(답장은 짧아도 질문은 있음) 혹은 스스로 온도를 조절하려고(답장은 길어도 질문이 없음). 이 차이가 다음 행동을 정해요.',
-      avoid: '"왜 연락이 없냐"는 추궁',
-      point: '마지막 대화에서 상대가 먼저 꺼낸 질문이 있었는지 떠올려 보세요.' },
-    { key: 'flirting', label: '이미 썸 타는 중', mod: 13, init: 22,
-      short: '신호는 오가는데 이름이 없는 구간',
-      reason: '이미 서로 신호를 주고받고 있어요. 여기서 오래 끌면 "편한 사람"으로 굳어요. 지금 필요한 건 감정 확인이 아니라 장면 전환이에요.',
-      avoid: '확인만 반복하고 아무 데도 안 가기',
-      point: '같이 뭔가를 "해내면" 관계가 자연스럽게 넘어가요.' },
-    { key: 'ifirst', label: '내가 주로 먼저 연락함', mod: -3, init: -6,
-      short: '내가 트는 쪽이라 상대가 받기만 하는 구간',
-      reason: '호감이 없어서가 아니라, 굳이 애쓸 필요를 못 느끼는 상태예요. 내가 매번 트면 상대는 편해지고 나는 지쳐요. 한 번 비우면 진짜 온도가 보여요.',
-      avoid: '연락을 끊고 "네가 먼저 해봐"를 시험하기',
-      point: '내가 한 번 쉬었을 때 상대가 트는지가 진짜 신호예요.' },
-    { key: 'daily', label: '직장·학교에서 매일 봄', mod: 3, init: 6,
-      short: '일상의 편안함이 설렘을 덮고 있는 구간',
-      reason: '매일 보는 사이라 호감과 생활이 섞여 있어요. 익숙함이 설렘을 덮고 있는 상태라, 장소를 바꾸는 게 가장 빠른 신호예요.',
-      avoid: '회사·학교 안에서만 만나기',
-      point: '업무 얘기가 아닌 대화가 3분 이상 이어지면 신호예요.' }
+  const DIAG = [
+    {
+      key: 'contact', no: 1, title: '지금 접점', hint: '요즘 어디서, 얼마나 보는지',
+      options: [
+        { key: 'group',  label: '단톡·모임에서만 봄', temp: -4, prob: -8, tag: '모임에서만' },
+        { key: 'daily',  label: '직장·학교에서 매일 봄', temp: 1, prob: 2, tag: '매일 마주침' },
+        { key: 'dup',    label: '가끔 1:1로 만남', temp: 8, prob: 8, tag: '1:1 접점 있음' },
+        { key: 'online', label: '거의 못 봄·온라인만', temp: -2, prob: -4, tag: '온라인만' }
+      ]
+    },
+    {
+      key: 'initiator', no: 2, title: '먼저 연락하는 쪽', hint: '최근 2주를 떠올려보면',
+      options: [
+        { key: 'theyFirst', label: '상대가 먼저 자주 옴', temp: 10, prob: 30, tag: '상대가 먼저' },
+        { key: 'mutual',    label: '서로 번갈아 가며 옴', temp: 7, prob: 14, tag: '서로 트는 중' },
+        { key: 'meFirst',   label: '내가 주로 먼저 함', temp: 1, prob: -10, tag: '내가 트는 쪽' },
+        { key: 'fading',    label: '연락이 뜸하거나 끊김', temp: -8, prob: -18, tag: '연락 뜸함' }
+      ]
+    },
+    {
+      key: 'tension', no: 3, title: '대화·답장 텐션', hint: '답장의 길이보다 질문이 있는지',
+      options: [
+        { key: 'deep',   label: '질문 많고 길게 이어짐', temp: 10, prob: 10, tag: '대화가 깊음' },
+        { key: 'polite', label: '무난하지만 예의는 있음', temp: 1, prob: 0, tag: '무난한 톤' },
+        { key: 'dry',    label: '단답·느리거나 읽씹 잦음', temp: -8, prob: -12, tag: '단답 텐션' },
+        { key: 'night',  label: '밤·주말에 사적인 얘기', temp: 8, prob: 8, tag: '사적인 시간대' }
+      ]
+    },
+    {
+      key: 'signal', no: 4, title: '현실 시그널·분위기', hint: '얼굴 볼 때 느낌',
+      options: [
+        { key: 'special', label: '유독 나만 챙기고 눈빛 다름', temp: 10, prob: 7, tag: '나만 다르게' },
+        { key: 'same',    label: '남들이랑 똑같이 대함', temp: -3, prob: 0, tag: '모두에게 같은 톤' },
+        { key: 'brake',   label: '선 긋거나 브레이크 느낌', temp: -9, prob: -6, tag: '브레이크 신호' },
+        { key: 'unsure',  label: '아직 감이 안 잡힘', temp: 0, prob: 0, tag: '판단 유보' }
+      ]
+    }
   ];
+
+  /* --- 문항 1: 접점 --- */
+  const CONTACT_READ = {
+    group: {
+      short: '모임·단톡에서만 마주치는 접점',
+      reason: '모임에서는 누구라도 "여럿 중 하나"로 행동해요. 그 자리의 다정함은 호감이어도 확신은 아니에요. 지금 부족한 건 감정이 아니라 둘만 있을 기회예요.',
+      avoid: '모임 단톡에서 은근히 티 내기',
+      week: '모임이 끝난 뒤 2차에서 10분만 단둘로 이야기해 보세요. 그 10분이 다음 초대를 만듭니다.',
+      point: '모임이 끝난 뒤 1:1로 이어지는지가 진짜 신호예요.',
+      check: '모임 밖에서 둘만 만난 적이 있는가'
+    },
+    daily: {
+      short: '일상에서 매일 마주치는 접점',
+      reason: '매일 보는 사이라 호감과 생활이 섞여 있어요. 익숙함이 설렘을 덮고 있는 상태라, 장소를 한 번 바꾸는 게 가장 빠른 신호예요.',
+      avoid: '회사·학교 안에서만 만나기',
+      week: '업무 동선 밖에서 5분을 만드세요. 커피, 점심, 퇴근길 한 정거장.',
+      point: '업무 얘기가 아닌 대화가 3분 이상 이어지면 신호예요.',
+      check: '업무·수업 밖 대화가 3분 이상 이어졌는가'
+    },
+    dup: {
+      short: '둘만 만나는 자리가 이미 있는 접점',
+      reason: '둘만 만나는 자리가 있다는 건 이미 "여럿 중 하나"는 지났다는 뜻이에요. 문제는 이 자리가 반복되는데 관계 이름이 안 정해진다는 쪽이에요.',
+      avoid: '이미 만나는 자리를 당연하게 여기기',
+      week: '지금 만나는 자리를 같은 장소에서 늘리지 말고, 한 번은 새로운 장소로 옮기세요. 장면이 바뀌면 대화도 바뀝니다.',
+      point: '만남이 끝난 뒤 다음 약속을 누가 잡는지가 신호예요.',
+      check: '다음 약속을 상대가 먼저 잡는가'
+    },
+    online: {
+      short: '얼굴보다 화면으로 이어지는 접점',
+      reason: '텍스트에서는 온도가 잘 올라가는데, 화면 밖 만남으로 넘어가야 진짜예요. 온라인의 텐션은 상대의 상상이 절반 섞여 있어요.',
+      avoid: '연락만 늘리고 만날 약속은 안 잡기',
+      week: '용건을 하나 만들어 30분만 만나세요. 오래 볼 필요 없어요. 짧게 보고 끊는 게 다음을 만듭니다.',
+      point: '온라인에서 뜨거운데 만남 제안에 반응이 없는지가 신호예요.',
+      check: '만나자는 제안에 날짜로 답하는가'
+    }
+  };
+
+  /* --- 문항 2: 먼저 연락하는 쪽 --- */
+  const INITIATOR_READ = {
+    theyFirst: {
+      reason: '먼저 연락이 자주 온다는 건 상대 쪽에 "보고 싶다"는 충동이 있다는 뜻이에요. 이건 감정이 습관이 되기 전에 확인해야 해요.',
+      probWhy: '지금은 상대가 먼저 오는 쪽이에요. 이 흐름은 내가 한 번 받아주는 것만으로도 유지돼요. 대신 내가 늘 받기만 하면 상대는 "굳이?"를 느껴요.',
+      avoid: '받기만 하고 먼저 트는 일은 절대 안 하기'
+    },
+    mutual: {
+      reason: '연락이 번갈아 온다는 건 서로가 상대를 "내 사람 후보"로 계산하고 있다는 뜻이에요. 균형이 잡힌 구간은 관계가 실제로 움직일 수 있는 몇 안 되는 구간이에요.',
+      probWhy: '연락이 번갈아 오가는 균형 구간이에요. 내가 한 번 더 보내도 부담이 없는 상태예요.',
+      avoid: '갑자기 텀을 길게 벌려 밀당하기'
+    },
+    meFirst: {
+      reason: '내가 트는 쪽이라는 건 상대가 나를 피하는 게 아니라 굳이 애쓸 필요를 못 느낀다는 뜻이에요. 여기서 더 보내면 상대는 편해지고 나는 지쳐요.',
+      probWhy: '내가 트는 쪽이라 먼저 올 확률은 낮게 잡혔어요. 이 구간은 확률을 올리는 것보다 한 번 비우는 게 약이에요.',
+      avoid: '"왜 답장이 없어?" 같은 확인 연락'
+    },
+    fading: {
+      reason: '뜸해진 이유는 두 가지예요. 진짜 바빠서(답장은 짧아도 질문은 있음), 아니면 온도를 스스로 조절하려고(답장은 길어도 질문은 없음). 이 차이가 다음 행동을 정해요.',
+      probWhy: '연락이 뜸한 구간이라 먼저 올 확률은 낮아요. 이 구간은 확률보다 재점화의 계기가 중요해요.',
+      avoid: '연락을 몰아서 한 번에 보내기'
+    }
+  };
+
+  /* --- 문항 3: 대화·답장 텐션 --- */
+  const TENSION_READ = {
+    deep: {
+      reason: '답장에 질문이 들어있다는 건 상대가 나와의 대화를 "이어가야 할 것"으로 여긴다는 뜻이에요. 길이보다 이게 진짜 신호예요.',
+      probWhy: '대화가 길게 이어지는 건 상대가 나와 말할 때 에너지를 쓴다는 뜻이에요. 좋은 신호예요.',
+      avoid: '답장을 하루씩 미루며 계산하기'
+    },
+    polite: {
+      reason: '정중하고 무난한 답장은 안전한 거리에서 나오는 톤이에요. 나쁜 신호는 아니지만, 이 톤이 유지되면 "좋은 사람"에서 멈춰요.',
+      probWhy: '답장이 무난한 건 안전한 거리라는 뜻이에요. 여기서 질문을 하나 더 붙이면 온도가 올라가요.',
+      avoid: '갑자기 과한 애정 표현'
+    },
+    dry: {
+      reason: '단답·느린 답장은 두 얼굴이에요. 상대가 대화를 "처리"하고 있거나, 아니면 내가 길게 쓰는 걸 부담스러워하거나.',
+      probWhy: '단답이 잦으면 확률은 낮게 잡히지만, 짧게 보내면 반응은 오히려 올라가요. 길게 쓰는 게 부담이라서요.',
+      avoid: '긴 장문으로 감정 설명하기'
+    },
+    night: {
+      reason: '밤·주말에 사적인 얘기가 나온다는 건 벽이 조금 내려간 상태예요. 대신 그 시간대의 대화는 다음 날 낮에 이어지는지로 진짜를 확인해요.',
+      probWhy: '사적인 시간대에 대화가 열린다는 건 상대가 나를 "생활 밖 사람"으로 분류하지 않았다는 뜻이에요.',
+      avoid: '밤 대화를 다음 날 아침까지 끌고 가기'
+    }
+  };
+
+  /* --- 문항 4: 현실 시그널 --- */
+  const SIGNAL_READ = {
+    special: {
+      tag: '나만 다르게',
+      reason: '얼굴 볼 때 나만 다르게 대한다는 건 가장 값비싼 신호예요. 말이 아니라 태도에서 먼저 새는 게 호감이에요.',
+      check: '여럿이 있을 때 시선이나 말이 나에게 오는가',
+      avoid: '그 신호를 확인하려고 다른 사람한테 물어보기'
+    },
+    same: {
+      tag: '모두에게 같은 톤',
+      reason: '남들과 똑같이 대한다면 지금은 "여럿 중 하나"예요. 나쁜 신호는 아니지만, 확신의 근거도 아니에요.',
+      check: '여럿 중 나에게만 하는 말이나 행동이 있는가',
+      avoid: '상대를 시험하려고 다른 사람과 붙어 다니기'
+    },
+    brake: {
+      tag: '브레이크 신호',
+      reason: '선을 긋는 느낌이 있다면, 호감이 없어서보다 최근에 선을 넘었다고 느꼈을 때 나오는 반응인 경우가 많아요. 최근에 무슨 말을 했는지 돌아보세요.',
+      check: '최근 대화에서 상대가 조용해진 지점이 있는가',
+      avoid: '선을 넘은 지점을 캐물어 확인하기'
+    },
+    unsure: {
+      tag: '판단 유보',
+      reason: '아직 감이 안 잡히는 건 신호가 없어서가 아니라 접점이 얇아서일 수 있어요. 이 경우 감정보다 관찰 횟수를 늘리는 게 먼저예요.',
+      check: '관찰할 수 있는 접점이 일주일에 두 번 이상인가',
+      avoid: '정보가 부족한데 결론부터 내리기'
+    }
+  };
+
+  /* --- 문항 2×3 조합: 지금 구간 --- */
+  const PHASES = {
+    theyFirst: {
+      deep: { key: 'flow', name: '상대가 먼저 오고 대화도 길게 이어지는 구간',
+        short: '상대가 이미 문을 열어둔 상태예요. 지금 남은 건 감정 확인이 아니라 만남으로 넘기는 일이에요.' },
+      polite: { key: 'careful', name: '상대가 먼저 오는데 대화는 얌전한 구간',
+        short: '먼저 오는 건 호감의 기본값인데, 대화가 얌전한 건 아직 조심하는 중이라는 뜻이에요.' },
+      dry: { key: 'busy', name: '상대가 먼저 오는데 답장은 짧은 구간',
+        short: '먼저 트는 사람이 답장을 짧게 하는 건 두 가지예요. 진짜 바쁘거나, 온도를 스스로 조절하거나.' },
+      night: { key: 'nightflow', name: '상대가 먼저 오고 밤에 사적인 얘기까지 가는 구간',
+        short: '낮보다 밤에 말이 길어지는 건, 감정이 올라오는 시간대에 나를 떠올린다는 뜻이에요.' }
+    },
+    mutual: {
+      deep: { key: 'balanced', name: '서로 번갈아 트고 대화도 깊어지는 구간',
+        short: '지금은 균형이 잡힌 구간이에요. 이 리듬을 깨는 건 속도가 아니라 방향이에요.' },
+      polite: { key: 'politeflow', name: '서로 트는데 아직 예의선 안쪽인 구간',
+        short: '서로 트는 힘이 있으니 접점은 충분해요. 남은 건 사적인 쪽으로 넘어가는 한 장면이에요.' },
+      dry: { key: 'gap', name: '서로 트는데 텀이 벌어지는 구간',
+        short: '연락은 오가는데 대화가 얇아지면, 관심이 식은 게 아니라 서로 할 말이 떨어지는 중이에요.' },
+      night: { key: 'nightmutual', name: '서로 트고 밤에 사적인 얘기가 오가는 구간',
+        short: '밤 대화가 이어지면 관계 정의가 흐릿해지기 쉬워요. 흐릿함을 오래 두면 편한 사람으로 굳어요.' }
+    },
+    meFirst: {
+      deep: { key: 'receiving', name: '내가 트는데 대화는 잘 받아주는 구간',
+        short: '상대는 나를 피하지 않아요. 다만 "먼저 트는 사람"이 늘 나라는 게 문제예요.' },
+      polite: { key: 'courtesy', name: '내가 트고 상대는 예의로 받는 구간',
+        short: '답장이 정중한 건 호감이 아니라 예의일 수 있어요. 예의와 호감은 질문의 유무에서 갈려요.' },
+      dry: { key: 'oneway', name: '내가 계속 트는데 단답으로 돌아오는 구간',
+        short: '내가 트는 만큼 돌아오지 않는 구간이에요. 여기서 더 보내면 상대는 편해지고 나는 지쳐요.' },
+      night: { key: 'mynight', name: '내가 트는데 밤에는 사적인 얘기가 열리는 구간',
+        short: '밤에만 열리는 대화는 신호일 수도, 심심풀이일 수도 있어요. 갈리는 지점은 다음 날 낮이에요.' }
+    },
+    fading: {
+      deep: { key: 'raredeep', name: '연락이 뜸한데 한 번 이어지면 길게 가는 구간',
+        short: '빈도는 낮아도 밀도가 있는 구간이에요. 이 경우 문제는 마음이 아니라 생활 리듬이에요.' },
+      polite: { key: 'cooling', name: '연락이 뜸하고 대화도 짧게 끝나는 구간',
+        short: '빈도와 밀도가 같이 내려간 상태예요. 마음이 식는 곡선에서 자주 나오는 모양이에요.' },
+      dry: { key: 'cut', name: '연락도 답장도 끊긴 구간',
+        short: '관계가 끝난 게 아니라 온도가 꺼진 상태예요. 재점화는 연락이 아니라 접점에서 시작해요.' },
+      night: { key: 'nightonly', name: '평소엔 뜸한데 밤에만 이어지는 구간',
+        short: '낮에는 없는데 밤에만 이어지는 연락은 애정보다 감정의 배출구에 가까울 때가 많아요.' }
+    }
+  };
+
+  /* --- 조합별 핵심 판정 (위에서부터 먼저 맞는 것) --- */
+  const FLAGS = [
+    { key: 'hot', name: '거의 다 온 조합',
+      when: (a) => a.initiator === 'theyFirst' && a.signal === 'special' && (a.tension === 'deep' || a.tension === 'night') && (a.contact === 'dup' || a.contact === 'daily'),
+      text: '신호·빈도·접점이 셋 다 맞아요. 여기서 오래 끌면 오히려 "편한 사람"으로 굳어요. 지금 필요한 건 확인이 아니라 다음 장면이에요.' },
+    { key: 'brake', name: '먼저 오는데 브레이크를 밟는 조합',
+      when: (a) => a.initiator === 'theyFirst' && a.signal === 'brake',
+      text: '먼저 연락은 오는데 얼굴 볼 때 거리가 안 좁혀지는 조합이에요. 이건 호감이 아니라 "편한 사람"으로 유지하려는 신호일 수 있어요. 먼저 오는 빈도보다, 만났을 때 대화가 사적인 쪽으로 가는지를 보세요.' },
+    { key: 'mefirst-special', name: '내가 트는데 나만 챙기는 조합',
+      when: (a) => a.initiator === 'meFirst' && a.signal === 'special',
+      text: '상대가 표현을 못 하는 타입일 가능성이 커요. 이 조합은 내가 한 번 물러났을 때 상대가 움직이는지로 판별돼요. 내가 계속 트면 상대는 영원히 기다려요.' },
+    { key: 'oneway', name: '내가 트는데 단답으로 돌아오는 조합',
+      when: (a) => a.initiator === 'meFirst' && a.tension === 'dry',
+      text: '상대는 지금 대화를 "처리"하고 있어요. 여기서 길게 쓰면 부담, 안 쓰면 끊겨요. 짧고 구체적인 한 줄이 이 구간의 유일한 무기예요.' },
+    { key: 'nightonly', name: '낮엔 없다가 밤에만 이어지는 조합',
+      when: (a) => a.initiator === 'fading' && a.tension === 'night',
+      text: '심심풀이인지 진짜인지는 다음 날 낮 연락으로 갈려요. 밤 대화만 계속되면 관계는 정의 없이 오래 끌려요.' },
+    { key: 'group-oneway', name: '모임 안에서만 보고 연락은 내가 트는 조합',
+      when: (a) => a.contact === 'group' && a.initiator === 'meFirst',
+      text: '접점도 얇고 주도권도 내 쪽이라, 상대는 지금 "굳이 움직일 이유"를 못 느껴요. 감정보다 둘만 있을 자리를 먼저 만들어야 해요.' },
+    { key: 'daily-same', name: '매일 보는데 남들과 똑같은 조합',
+      when: (a) => a.contact === 'daily' && a.signal === 'same',
+      text: '가장 흔한 함정이에요. 매일 보는 게 친밀감처럼 느껴지지만 상대에게는 그냥 일상이에요. 장소를 한 번 바꾸는 것만으로 이 조합은 흔들려요.' },
+    { key: 'online-hot', name: '화면에선 뜨거운데 얼굴은 못 보는 조합',
+      when: (a) => a.contact === 'online' && (a.tension === 'night' || a.tension === 'deep'),
+      text: '텍스트 온도는 상대의 상상이 절반 섞여 있어요. 이 조합은 만남 제안 하나로 진짜가 드러나요.' },
+    { key: 'balanced', name: '서로 트고 대화도 깊은 균형 조합',
+      when: (a) => a.initiator === 'mutual' && a.tension === 'deep',
+      text: '관계가 실제로 움직일 수 있는 구간이에요. 상대도 지금 계산 중이에요. 내가 방향을 먼저 정하면 상대가 따라와요.' },
+    { key: 'default', name: '아직 판이 안 짜인 조합',
+      when: () => true,
+      text: '신호가 한 방향으로 모이지 않아요. 지금은 해석보다 관찰이 먼저예요. 일주일만 신호를 세어보면 답이 나와요.' }
+  ];
+
+  /* --- 구간별 첫 문장 --- */
+  const FIRST_LINE = {
+    flow: '"다음 주에 시간 되면 한 시간만 보자. 네가 좋아하는 곳으로."',
+    careful: '"지난번에 네가 한 말 계속 생각났어. 그거 더 듣고 싶어."',
+    busy: '"바쁜 거 알아서 답장은 천천히 해도 돼. 이거 하나만 봐줘."',
+    nightflow: '"어제 얘기 끊겨서 아쉬웠어. 오늘 낮에 이어서 하자."',
+    balanced: '"요즘 네가 좋아하는 거 뭐야? 나도 하나 맞춰보고 싶어."',
+    politeflow: '"이번엔 내가 골라볼게. 이번 주에 한 시간만."',
+    gap: '"요즘 대화가 짧아진 것 같아서. 뭐에 빠져 있어?"',
+    nightmutual: '"밤에 하던 얘기, 낮에 하면 더 재밌을 것 같아서."',
+    receiving: '"이번엔 네가 생각날 때 알려줘. 나는 기다릴게."',
+    courtesy: '"네가 좋아하는 거 하나만 추천해줘. 진짜 궁금해서."',
+    oneway: '"바쁘면 답장 안 해도 돼. 그냥 생각나서."',
+    mynight: '"어젯밤 얘기, 다음엔 낮에 마저 하자."',
+    raredeep: '"바쁜 거 알겠어서. 시간 날 때 한 시간만 보자."',
+    cooling: '"요즘 어떻게 지내? 별일 없으면 좋겠어서."',
+    cut: '"오랜만에 생각나서. 잘 지내?"',
+    nightonly: '"밤에만 얘기하는 게 아쉬워서. 낮에 잠깐 통화할래?"'
+  };
 
   /* ---------------------------------------------------------
      4. 유틸
@@ -377,41 +593,81 @@
   /* ---------------------------------------------------------
      5. 분석
      --------------------------------------------------------- */
-  function analyze(meIn, youIn, sitKey) {
+  function diagnose(answers) {
+    const pick = {};
+    const rows = [];
+    let tempMod = 0, probMod = 0;
+    DIAG.forEach((q) => {
+      const o = q.options.find((x) => x.key === answers[q.key]) || q.options[0];
+      pick[q.key] = o;
+      tempMod += o.temp;
+      probMod += o.prob;
+      rows.push({ no: q.no, title: q.title, label: o.label, tag: o.tag });
+    });
+    const phase = (PHASES[pick.initiator.key] || PHASES.mutual)[pick.tension.key] || PHASES.mutual.deep;
+    const keys = {};
+    Object.keys(pick).forEach((k) => { keys[k] = pick[k].key; });
+    const flag = FLAGS.find((f) => f.when(keys)) || FLAGS[FLAGS.length - 1];
+    return {
+      answers: keys, pick, rows, phase, flag, tempMod, probMod,
+      contact: CONTACT_READ[pick.contact.key],
+      initiator: INITIATOR_READ[pick.initiator.key],
+      tension: TENSION_READ[pick.tension.key],
+      signal: SIGNAL_READ[pick.signal.key]
+    };
+  }
+
+  function pickAvoid(diag) {
+    const a = diag.answers;
+    if (a.signal === 'brake') return diag.signal.avoid;
+    if (a.tension === 'dry') return diag.tension.avoid;
+    if (a.initiator === 'meFirst' || a.initiator === 'fading') return diag.initiator.avoid;
+    if (a.signal === 'special') return diag.signal.avoid;
+    return diag.contact.avoid;
+  }
+
+  function analyze(meIn, youIn, answers) {
     const me = computePerson(meIn);
     const you = computePerson(youIn);
-    const sit = SITUATIONS.find((s) => s.key === sitKey) || SITUATIONS[1];
+    const diag = diagnose(answers || {});
     const sip = sipsungOf(me.dayStem, you.dayStem);
     const rel = branchRelation(me.dayBranch, you.dayBranch);
     const chem = mbtiChemistry(me.mbti, you.mbti);
 
     const seed = hashStr([meIn.y, meIn.m, meIn.d, youIn.y, youIn.m, youIn.d,
-      me.mbti || '-', you.mbti || '-', sitKey].join('|'));
+      me.mbti || '-', you.mbti || '-',
+      diag.answers.contact, diag.answers.initiator, diag.answers.tension, diag.answers.signal].join('|'));
     const jitter = (seed % 7) - 3;
 
-    let temp = 38 + (chem.score - 50) * 0.55 + rel.score * 0.9 + sip.tone * 1.2 + sit.mod + jitter;
+    let temp = 47 + (chem.score - 52) * 0.35 + rel.score * 0.6 + sip.tone * 0.9 + diag.tempMod * 0.85 + jitter;
     if (!you.mbti) temp += 1;
-    temp = Math.round(clamp(temp, 27, 96));
+    temp = Math.round(clamp(temp, 24, 95));
 
-    let probBase = 34 + sit.init + rel.score * 1.1 + sip.initiative + jitter;
-    if (you.mbti) probBase += (you.mbti[0] === 'E' ? 14 : 2); else probBase += 6;
-    const prob = Math.round(clamp(probBase, 15, 93));
-    const reply = Math.round(clamp(prob + 12 + (seed % 7), 30, 97));
+    let probRaw = 27 + diag.probMod + rel.score * 0.8 + sip.initiative * 1.5 + jitter;
+    probRaw += you.mbti ? (you.mbti[0] === 'E' ? 9 : 3) : 4;
+    const prob = Math.round(clamp(probRaw, 14, 92));
+    const replyBump = diag.answers.tension === 'deep' ? 6 : (diag.answers.tension === 'dry' ? -5 : 0);
+    const reply = Math.round(clamp(prob + 11 + replyBump + (seed % 6), 22, 97));
 
     const meType = me.mbti ? MBTI_TYPES[me.mbti] : null;
     const youType = you.mbti ? MBTI_TYPES[you.mbti] : null;
 
-    const title = pickTitle(you, youType, sip, rel, sit, seed);
+    const title = pickTitle(you, youType, sip, rel, diag, seed);
 
     return {
-      me, you, sit, sip, rel, chem, seed, temp, prob, reply,
+      me, you, diag, phase: diag.phase, sip, rel, chem, seed, temp, prob, reply,
       meType, youType, title,
-      verdict: verdictFor(temp, sit, youType, rel),
-      premium: buildPremium(me, you, youType, meType, sip, rel, sit, prob, reply, seed, temp)
+      verdict: verdictFor(temp, diag),
+      premium: buildPremium(me, you, youType, meType, sip, rel, diag, prob, reply, seed, temp)
     };
   }
 
-  function verdictFor(temp, sit, youType, rel) {
+  function verdictFor(temp, diag) {
+    const a = diag.answers;
+    if (a.signal === 'brake' && temp >= 45) return '호감 신호는 있는데 상대가 지금 <b>한 발 물러서 있는</b> 상태예요. 이유는 감정이 아니라 최근의 거리 조절이에요.';
+    if (a.initiator === 'meFirst' && a.tension === 'dry') return '내가 트는 만큼 돌아오지 않는 구간이에요. 온도보다 <b>주도권</b>을 먼저 볼 때예요.';
+    if (a.initiator === 'fading' && a.tension === 'night') return '낮엔 조용한데 밤에만 켜지는 온도예요. <b>다음 날 낮</b>에 이어지는지가 진짜 답이에요.';
+    if (a.initiator === 'fading' && a.tension === 'dry') return '지금은 온도가 꺼져 있어요. 감정을 밀기보다 <b>접점을 새로 만드는 게</b> 먼저예요.';
     if (temp >= 80) return '상대도 거의 마음을 정했어요. 지금 남은 변수는 <b>타이밍</b>뿐이에요.';
     if (temp >= 65) return '호감은 확실한데, 확신이 없어 <b>한 발 물러나 있는</b> 상태예요.';
     if (temp >= 50) return '관심은 있지만 아직 나로 확정되지 않은 <b>탐색 구간</b>이에요.';
@@ -419,44 +675,61 @@
     return '지금은 온도가 낮아요. 감정을 밀기보다 <b>접점을 새로 만드는 게</b> 먼저예요.';
   }
 
-  function pickTitle(you, youType, sip, rel, sit, seed) {
+  function pickTitle(you, youType, sip, rel, diag, seed) {
     const code = you.mbti || '';
     const isI = code[0] === 'I';
     const isE = code[0] === 'E';
     const isN = code[1] === 'N';
     const isT = code[2] === 'T';
     const isF = code[2] === 'F';
+    const a = diag.answers;
 
     const c = [
+      { key: 'laststep', title: '문만 열면 되는 직전형', sub: '신호는 다 왔고 타이밍만 남음',
+        score: (diag.flag.key === 'hot' ? 5 : 0) + (isE ? 1 : 0) },
+      { key: 'brakelight', title: '가까운데 선이 보이는 형', sub: '호감과 거리 조절이 같이 있음',
+        score: (a.signal === 'brake' ? 4 : 0) + (isI ? 1 : 0) },
+      { key: 'nightlight', title: '밤에만 켜지는 불빛형', sub: '낮엔 조용, 밤엔 다정',
+        score: (a.tension === 'night' ? 3 : 0) + ((a.initiator === 'fading' || a.initiator === 'meFirst') ? 2 : 0) },
+      { key: 'faceless', title: '화면 너머 온도차형', sub: '텍스트는 뜨거운데 얼굴이 없음',
+        score: (a.contact === 'online' ? 4 : 0) },
       { key: 'wall', title: '겉은 철벽, 속은 무장해제형', sub: '말은 퉁명, 신호는 다정',
-        score: (isI ? 2 : 0) + (isT ? 1 : 0) + (['정관', '편관'].indexOf(sip.name) > -1 ? 2 : 0) + (['daily', 'ifirst'].indexOf(sit.key) > -1 ? 1 : 0) },
+        score: (isI ? 2 : 0) + (isT ? 1 : 0) + (['정관', '편관'].indexOf(sip.name) > -1 ? 2 : 0) + (a.signal === 'same' ? 1 : 0) },
       { key: 'spark', title: '티키타카 불꽃형', sub: '놀리다 보면 어느새 진심',
-        score: (isE ? 2 : 0) + (['식신', '상관'].indexOf(sip.name) > -1 ? 2 : 0) + (sit.key === 'flirting' ? 1 : 0) },
+        score: (isE ? 2 : 0) + (['식신', '상관'].indexOf(sip.name) > -1 ? 2 : 0) + (a.tension === 'deep' ? 1 : 0) },
       { key: 'parallel', title: '말 안 해도 통하는 평행이론형', sub: '눈만 마주쳐도 아는 사이',
-        score: (['육합', '삼합'].indexOf(rel.type) > -1 ? 3 : 0) + (isN ? 1 : 0) },
+        score: (['육합', '삼합'].indexOf(rel.type) > -1 ? 3 : 0) + (isN ? 1 : 0) + (a.tension === 'deep' ? 1 : 0) },
       { key: 'tension', title: '밀당이 약이 되는 긴장감형', sub: '당길수록 가까워지는 사이',
         score: (sip.name === '편관' ? 3 : 0) + (rel.type === '충' ? 2 : 0) + (isT ? 1 : 0) },
       { key: 'haven', title: '서로가 서로의 안식처형', sub: '옆에 있으면 이상하게 편한',
         score: (['편인', '정인'].indexOf(sip.name) > -1 ? 3 : 0) + (isF ? 1 : 0) + (rel.type === '육합' ? 1 : 0) },
       { key: 'slow', title: '한 발씩 다가가는 온도차형', sub: '속도는 다르지만 방향은 같음',
-        score: (['fading', 'group'].indexOf(sit.key) > -1 ? 3 : 0) + (isI ? 1 : 0) },
+        score: ((a.initiator === 'fading' || a.contact === 'group') ? 3 : 0) + (isI ? 1 : 0) },
       { key: 'edge', title: '친구에서 연인으로 넘어가는 경계형', sub: '지금이 그 선',
-        score: (['flirting', 'sometimes'].indexOf(sit.key) > -1 ? 2 : 0) + (sip.name === '비견' ? 2 : 0) }
+        score: ((a.contact === 'dup' || a.initiator === 'mutual') ? 2 : 0) + (sip.name === '비견' ? 2 : 0) }
     ];
     c.forEach((it) => { it.score += (hashStr(it.key + seed) % 100) / 1000; });
     c.sort((x, y) => y.score - x.score);
     return c[0];
   }
 
-  function buildPremium(me, you, youType, meType, sip, rel, sit, prob, reply, seed, temp) {
+  function buildPremium(me, you, youType, meType, sip, rel, diag, prob, reply, seed, temp) {
     const youEl = you.dayStem.el;
     const days = ['월', '화', '수', '목', '금'];
     const day = days[seed % days.length];
     const slot = TIME_SLOT[you.dayBranch.ko];
+    const a = diag.answers;
+    const phase = diag.phase;
+    const warm = prob >= 45;
 
     /* --- 1. 진짜 이유 --- */
-    const warm = ['flirting', 'sometimes', 'daily'].indexOf(sit.key) > -1;
     const reasons = [];
+    reasons.push({
+      tag: '조합', cls: 's',
+      text: '<b>' + esc(phase.name) + '</b>. ' + esc(diag.flag.text)
+    });
+    reasons.push({ tag: '접점', cls: 'c', text: esc(diag.contact.reason) });
+    reasons.push({ tag: '시그널', cls: '', text: esc(diag.signal.reason) });
     reasons.push({
       tag: 'MBTI', cls: 'm',
       text: youType
@@ -466,10 +739,9 @@
         : '상대 MBTI가 없어서 이 부분은 비워두고, 사주와 행동 신호로만 읽었어요. 대신 연락 스타일이 중요한 단서가 돼요 — ' + (youEl === '수' ? '느리고 조용하지만, 마음이 있으면 답장의 질이 달라져요.' : youEl === '화' ? '빠르고 즉흥적이라, 텀이 길어지면 그게 신호예요.' : youEl === '금' ? '필요할 때만 정확하게, 대신 답장에 군더더기가 없어요.' : '필요한 말만 하는 편이라, 사적인 질문이 나오면 관심이 생긴 거예요.')
     });
     reasons.push({
-      tag: '사주', cls: 's',
-      text: '<b>' + you.ilju + '일주(' + you.dayStem.img + ')</b>라 ' + ELEMENT_LOVE[youEl] + ' ' + rel.detail
+      tag: '사주', cls: '',
+      text: '<b>' + esc(you.ilju) + '일주(' + esc(you.dayStem.img) + ')</b>라 ' + esc(ELEMENT_LOVE[youEl]) + ' ' + esc(rel.detail)
     });
-    reasons.push({ tag: '상황', cls: 'c', text: sit.reason });
 
     /* --- 2. 연락 확률 & 골든타임 --- */
     const probVerdict = prob >= 60
@@ -478,20 +750,23 @@
         ? '한 번은 내가 트고, 그다음은 반드시 상대 반응을 보세요.'
         : '지금은 기다리는 쪽이 유리해요. 대신 접점을 새로 만드는 게 먼저예요.';
     const probWhy = [
-      youType ? '상대는 ' + esc(youType.nick) + ' — ' + youType.contact : '사주로 볼 때 ' + you.ilju + '일주는 연락이 ' + (youEl === '수' ? '느리고 조용한' : youEl === '화' ? '빠르고 즉흥적인' : '필요할 때만 하는') + ' 편이에요.',
-      '지금은 ' + sit.short + '. 확률은 이 상황과 상대 기질을 함께 계산한 값이에요.'
+      diag.initiator.probWhy,
+      diag.tension.probWhy,
+      youType ? '상대는 ' + youType.nick + ' — ' + youType.contact : '사주로 볼 때 ' + you.ilju + '일주는 연락이 ' + (youEl === '수' ? '느리고 조용한' : youEl === '화' ? '빠르고 즉흥적인' : '필요할 때만 하는') + ' 편이에요.'
     ];
 
     /* --- 3. 하면 안 되는 것 / 먹히는 말 --- */
-    const donts = [
+    const dontsAll = [
       youType ? youType.avoid : ELEMENT_AVOID[youEl] + ' (사주 기준)',
-      ELEMENT_AVOID[youEl] + ' — 상대 일간이 ' + youEl + ' 기운이라 특히 예민해요',
-      sit.avoid
+      pickAvoid(diag),
+      diag.contact.avoid,
+      diag.signal.avoid
     ];
+    const donts = dontsAll.filter((d, i) => dontsAll.indexOf(d) === i).slice(0, 3);
     const says = [
       {
         label: '가볍게 트는 첫 문장',
-        text: firstLine(sit.key, youType, youEl)
+        text: FIRST_LINE[phase.key] || '"요즘 어떻게 지내? 생각나서."'
       },
       {
         label: '분위기 넘길 때',
@@ -500,26 +775,29 @@
     ];
 
     /* --- 4주 흐름 --- */
+    const weekThree = a.contact === 'dup'
+      ? '지금 만나는 자리에서 "다음엔 뭐 하지"를 먼저 꺼내보세요. 장소가 바뀌면 관계도 움직여요.'
+      : '1:1로 1시간 약속을 제안하세요. "같이"가 들어간 구체적인 제안이 좋아요. 거절당해도 관계가 깨지지 않는 수준으로.';
     const weeks = [
-      { n: 'W1', title: '온도 재기', body: '관찰 포인트: ' + (youType ? youType.signal : ELEMENT_LOVE[youEl]) + ' 이번 주엔 먼저 다가가지 말고 이 신호만 세어보세요.' },
-      { n: 'W2', title: '접점 만들기', body: weekTwoAction(sit.key) },
-      { n: 'W3', title: '온도 확인', body: '1:1로 1시간 약속을 제안하세요. "같이"가 들어간 구체적인 제안이 좋아요. 거절당해도 관계가 깨지지 않는 수준으로.' },
+      { n: 'W1', title: '온도 재기', body: '관찰 포인트: ' + diag.signal.check + '. 이번 주는 해석보다 세는 데 집중하세요.' },
+      { n: 'W2', title: '접점 만들기', body: diag.contact.week },
+      { n: 'W3', title: '온도 확인', body: weekThree },
       { n: 'W4', title: '정리', body: '확답을 요구하지 말고 내 태도를 정하세요. 상대가 움직였으면 한 걸음 더, 아니면 내 에너지를 다른 곳으로 돌리세요.' }
     ];
 
-    const risk = rel.type === '충'
-      ? '끌림이 강한 만큼 말투 하나에 크게 흔들려요. 화가 올라올 때는 말하지 말고 하루 뒤에 말하세요.'
-      : (youType && meType && youType && you.mbti[2] !== me.mbti[2])
-        ? '상대는 해결하려 하고 나는 공감받고 싶어 해요. "조언 말고 들어줘"를 미리 말해두면 절반은 해결돼요.'
-        : youEl === '금'
-          ? '정확한 말투를 무관심으로 오해하기 쉬워요. 말의 온도보다 행동의 빈도를 보세요.'
-          : '온도가 오르면 내가 먼저 다가가고 싶어져요. 속도를 상대에 맞추는 게 오래 가는 길이에요.';
+    let risk;
+    if (a.signal === 'brake') risk = '말투 하나에 크게 흔들리는 구간이에요. 화가 올라올 때는 말하지 말고 하루 뒤에 말하세요.';
+    else if (a.tension === 'dry') risk = '내가 쓰는 만큼 안 돌아오면 감정이 먼저 상해요. 답장 길이를 상대에 맞추면 덜 지쳐요.';
+    else if (a.tension === 'night' && a.initiator === 'fading') risk = '밤 대화가 길어지면 관계 정의가 흐려져요. 낮에 이어지는 대화가 없으면 밤 대화도 줄이세요.';
+    else if (rel.type === '충') risk = '끌림이 강한 만큼 말투 하나에 크게 흔들려요. 화가 올라올 때는 말하지 말고 하루 뒤에 말하세요.';
+    else if (youType && meType && you.mbti[2] !== me.mbti[2]) risk = '상대는 해결하려 하고 나는 공감받고 싶어 해요. "조언 말고 들어줘"를 미리 말해두면 절반은 해결돼요.';
+    else risk = '온도가 오르면 내가 먼저 다가가고 싶어져요. 속도를 상대에 맞추는 게 오래 가는 길이에요.';
 
     const checks = [
+      diag.signal.check,
+      diag.contact.check,
       '답장에 질문이 들어있는가 (길이보다 질문)',
       '내가 보낸 것과 상대가 보낸 것의 비율이 6:4 안쪽인가',
-      '만나기로 한 약속을 상대가 먼저 확인하는가',
-      '대화가 업무·용건에서 사적인 쪽으로 넘어가는가',
       '내가 연락을 하루 쉬었을 때 상대가 트는가'
     ];
 
@@ -531,11 +809,14 @@
           ? '<b>호감 4 : 거리 6</b> — 호의는 확실해요. 연애 감정으로 넘어오려면 장면 전환이 필요해요.'
           : '<b>호감 3 : 거리 7</b> — 지금은 감정보다 접점이 부족한 상태예요.';
 
-    const oneThing = prob >= 60
-      ? '이번 주 ' + day + '요일 ' + slot.time + ', 가벼운 안부 하나만. 그 외에는 먼저 보내지 않기.'
-      : prob >= 45
-        ? '이번 주 안에 1:1 약속을 한 번 제안하기. 거절당해도 관계가 깨지지 않는 수준으로.'
-        : '내가 트는 횟수를 절반으로 줄이고, 이번 주는 상대가 트는지만 세어보기.';
+    let oneThing;
+    if (phase.key === 'cut') oneThing = '이번 주는 연락하지 말고, 마주칠 때 1분 인사 한 번. 재점화는 그 1분에서 시작해요.';
+    else if (a.signal === 'brake') oneThing = '이번 주는 연락을 한 번 줄이고, 만났을 때 사적인 질문 하나만. 선을 넘지 않는 게 목적이에요.';
+    else if (a.initiator === 'meFirst') oneThing = '내가 트는 횟수를 절반으로. 이번 주는 상대가 트는지만 세어보기.';
+    else if (a.initiator === 'theyFirst') oneThing = '이번 주 ' + day + '요일 ' + slot.time + ', 받기만 하지 말고 먼저 한 번 보내기. 그 한 번이 상대의 온도를 올려요.';
+    else if (a.tension === 'dry') oneThing = '이번 주는 장문 금지. 짧은 한 줄로 한 번만, 답장 텀은 상대에 맞추기.';
+    else if (a.contact === 'group' || a.contact === 'online') oneThing = '이번 주 안에 둘만 볼 자리 하나 만들기. 30분이면 충분해요.';
+    else oneThing = '이번 주 안에 1:1 약속을 한 번 제안하기. 거절당해도 관계가 깨지지 않는 수준으로.';
 
     return {
       reasons, probVerdict, probWhy, conclusion, oneThing,
@@ -546,7 +827,7 @@
       },
       reply,
       donts, says, weeks, risk, checks,
-      marker: sit.point
+      marker: diag.contact.point
     };
   }
 
@@ -564,30 +845,6 @@
     술: { time: '주말 저녁 6시~9시', why: '주말 저녁, 편한 옷차림의 대화에서 마음이 풀려요.' },
     해: { time: '밤 9시~11시', why: '밤에 생각이 깊어지는 일주예요. 감정적인 말은 이 시간에 잘 통해요.' }
   };
-
-  function firstLine(sitKey, youType, youEl) {
-    const base = {
-      group: '"다음 모임 때 이거 같이 해볼래? 나 혼자 하기엔 아까워서."',
-      sometimes: '"네가 보낸 그 링크 보고 생각났는데, 나도 그거 궁금했어."',
-      fading: '"요즘 바쁜가 보다. 힘들면 말 안 해도 되고, 시간 날 때 밥 한 번."',
-      flirting: '"오늘 뭐 해? 갑자기 네 생각나서."',
-      ifirst: '"이번엔 네가 생각날 때 알려줘. 나는 기다릴게."',
-      daily: '"오늘 점심 같이? 5분만."'
-    };
-    return base[sitKey] || '"요즘 어떻게 지내? 생각나서."';
-  }
-
-  function weekTwoAction(sitKey) {
-    const map = {
-      group: '모임이 끝난 뒤 2차에서 10분만 단둘이 이야기해 보세요. 그 10분이 다음 초대를 만듭니다.',
-      sometimes: '상대가 보낸 것에 구체적으로 답하고, 그 끝에 가벼운 질문 하나를 붙이세요. 대화를 내가 끊지 않는 게 포인트.',
-      fading: '가벼운 안부를 한 번만 보내고 답장의 질문 유무를 확인하세요. 질문이 없으면 한 발 물러나세요.',
-      flirting: '같이 해볼 작은 일 하나를 제안하세요. 전시·산책·맛집처럼 1시간이면 끝나는 것으로.',
-      ifirst: '연락을 한 번 덜 보내보세요. 상대가 트는지 보는 게 이번 주의 목적이에요.',
-      daily: '업무 동선 밖에서 5분을 만드세요. 커피, 점심, 퇴근길 한 정거장.'
-    };
-    return map[sitKey] || map.sometimes;
-  }
 
   /* ---------------------------------------------------------
      6. 입력 화면 렌더
@@ -632,14 +889,69 @@
     host.innerHTML = html;
   }
 
-  function buildSituations() {
-    const host = $('#situation-chips');
+  /* --- 상황 진단 4문항 --- */
+  const diagAnswers = { contact: null, initiator: null, tension: null, signal: null };
+
+  function buildDiagnostics() {
+    const host = $('#diag-list');
     let html = '';
-    SITUATIONS.forEach((s, i) => {
-      html += '<label class="chip" data-key="' + s.key + '">' +
-        '<input type="radio" name="situation" value="' + s.key + '">' + esc(s.label) + '</label>';
+    DIAG.forEach((q) => {
+      html += '<div class="diag-q" data-qkey="' + q.key + '">' +
+        '<div class="dq-head">' +
+          '<span class="dq-no">' + q.no + '</span>' +
+          '<div class="dq-tt"><b>' + esc(q.title) + '</b><span>' + esc(q.hint) + '</span></div>' +
+          '<span class="dq-mark" aria-hidden="true">✓</span>' +
+        '</div>' +
+        '<div class="diag-opts" role="radiogroup" aria-label="' + esc(q.title) + '">' +
+          q.options.map((o) => '<button type="button" class="opt" data-q="' + q.key + '" data-key="' + o.key + '" role="radio" aria-checked="false">' + esc(o.label) + '</button>').join('') +
+        '</div>' +
+      '</div>';
     });
     host.innerHTML = html;
+    updateDiagCount();
+  }
+
+  function updateDiagCount() {
+    const done = DIAG.filter((q) => diagAnswers[q.key]).length;
+    const el = $('#diag-count');
+    if (!el) return;
+    el.textContent = done + '/4';
+    el.classList.toggle('done', done === 4);
+  }
+
+  function selectDiag(qKey, oKey) {
+    diagAnswers[qKey] = oKey;
+    const wrap = $('.diag-q[data-qkey="' + qKey + '"]');
+    if (wrap) {
+      wrap.classList.remove('is-missing');
+      wrap.classList.toggle('is-done', true);
+      $$('.opt', wrap).forEach((b) => {
+        const on = b.dataset.key === oKey;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+    }
+    updateDiagCount();
+    if (DIAG.every((q) => diagAnswers[q.key])) {
+      const w = $('#diag-warn');
+      if (w) w.hidden = true;
+    }
+  }
+
+  function showDiagWarn(missing) {
+    const warn = $('#diag-warn');
+    const first = missing[0];
+    $$('.diag-q').forEach((el) => el.classList.remove('is-missing'));
+    missing.forEach((q) => {
+      const el = $('.diag-q[data-qkey="' + q.key + '"]');
+      if (el) el.classList.add('is-missing');
+    });
+    warn.textContent = missing.length === 1
+      ? first.no + '번 ' + first.title + ' 하나만 고르면 돼요. 나머지는 다 골랐어요.'
+      : missing.map((q) => q.no + '번').join(', ') + ' 질문만 남았어요. 4개 다 고르면 바로 볼 수 있어요.';
+    warn.hidden = false;
+    const target = $('.diag-q[data-qkey="' + first.key + '"]');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function readDate(p) {
@@ -722,8 +1034,9 @@
     html += '<section class="insight-card">' +
       '<div class="insight"><span class="insight-tag">사주</span><p><b>' + esc(model.me.ilju) + ' × ' + esc(model.you.ilju) + '</b> · ' + esc(model.rel.short) + '. 내 사주는 ' + model.me.strong + ' 기운이 ' + model.me.counts[model.me.strong] + '개로 가장 강하고, 상대는 ' + model.you.strong + ' 기운이 중심이에요.</p></div>' +
       '<div class="insight"><span class="insight-tag mbti">MBTI</span><p>' + esc(model.chem.pair) + (model.youType ? ' 상대는 <b>' + esc(model.youType.nick) + '</b>.' : '') + '</p></div>' +
-      '<div class="insight"><span class="insight-tag sit">상황</span><p><b>' + esc(model.sit.label) + '</b> — ' + esc(model.sit.short) + '.</p></div>' +
-    '</section>';
+      '<div class="insight"><span class="insight-tag sit">상황</span><p><b>' + esc(model.phase.name) + '</b> — ' + esc(model.phase.short) + '</p></div>' +
+    '</section>' +
+    renderDiagSummary(model);
 
     /* premium */
     if (unlocked) {
@@ -751,6 +1064,18 @@
     if (shareEl) shareEl.textContent = shareUrl();
 
     animateGauge(temp, circ);
+  }
+
+  function renderDiagSummary(m) {
+    const rows = m.diag.rows.map((r) =>
+      '<div class="dg-row"><span class="dg-l">' + r.no + '. ' + esc(r.title) + '</span><span class="dg-v">' + esc(r.label) + '</span></div>'
+    ).join('');
+    return '<section class="diag-summary">' +
+      '<div class="dg-head"><span class="dg-kicker">상황 진단</span><span class="dg-badge">4문항 반영</span></div>' +
+      '<div class="dg-rows">' + rows + '</div>' +
+      '<p class="dg-read">' + esc(m.phase.name) + '</p>' +
+      '<p class="dg-flag">' + esc(m.diag.flag.text) + '</p>' +
+    '</section>';
   }
 
   function renderLocked() {
@@ -1000,7 +1325,7 @@
     fillSelects();
     buildMbtiGrid('me');
     buildMbtiGrid('you');
-    buildSituations();
+    buildDiagnostics();
     initPaywallContent();
 
     const betaBar = $('#beta-bar');
@@ -1022,30 +1347,33 @@
       });
     });
 
-    $('#situation-chips').addEventListener('click', (e) => {
-      const chip = e.target.closest('.chip');
-      if (!chip) return;
-      $$('#situation-chips .chip').forEach((c) => c.classList.toggle('is-on', c === chip));
-      const radio = chip.querySelector('input');
-      if (radio) radio.checked = true;
+    $('#diag-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('.opt');
+      if (!btn) return;
+      selectDiag(btn.dataset.q, btn.dataset.key);
     });
 
     $('#reading-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const meIn = readDate('me');
       const youIn = readDate('you');
-      const sitEl = $('#situation-chips .chip.is-on');
       const err = $('#form-error');
       if (!meIn) return showFormError('내 생년월일을 선택해 주세요.');
       if (!youIn) return showFormError('상대방 생년월일을 선택해 주세요.');
-      if (!sitEl) return showFormError('지금 관계 상황을 하나 골라 주세요.');
       if (meIn.y < 1900 || youIn.y < 1900) return showFormError('1900년 이후 출생만 계산할 수 있어요.');
+      const missing = DIAG.filter((q) => !diagAnswers[q.key]);
+      if (missing.length) {
+        err.hidden = true;
+        return showDiagWarn(missing);
+      }
       err.hidden = true;
+      const warn = $('#diag-warn');
+      if (warn) warn.hidden = true;
 
       const me = Object.assign({}, meIn, { mbti: mbtiSel.me && mbtiSel.me !== 'UNKNOWN' ? mbtiSel.me : null });
       const you = Object.assign({}, youIn, { mbti: mbtiSel.you && mbtiSel.you !== 'UNKNOWN' ? mbtiSel.you : null });
 
-      const model = analyze(me, you, sitEl.dataset.key);
+      const model = analyze(me, you, Object.assign({}, diagAnswers));
       $('#view-input').hidden = true;
       const rv = $('#view-result');
       rv.hidden = false;

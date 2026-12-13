@@ -32,9 +32,9 @@
     <section class="hero-intro">
       <p class="eyebrow">30초면 끝</p>
       <h1>그 사람, 나를<br><em>어떻게</em> 보고 있을까?</h1>
-      <p class="lede">생년월일과 MBTI만 넣으면 사주 일주·오행과 MBTI 케미로 상대의 <strong>속마음 온도</strong>를 읽어드려요.</p>
+      <p class="lede">생년월일과 MBTI에 <strong>4문항</strong>만 더하면, 사주 일주·오행과 MBTI 케미에 지금 상황까지 얹어서 상대의 <strong>속마음 온도</strong>를 읽어드려요.</p>
       <div class="hero-tags">
-        <span>속마음 온도</span><span>케미 유형</span><span>연락 타이밍</span>
+        <span>4문항 상황 진단</span><span>속마음 온도</span><span>연락 타이밍</span>
       </div>
     </section>
 
@@ -69,9 +69,14 @@
         <div class="mbti-grid" id="you-mbti" role="group" aria-label="상대방 MBTI"></div>
       </section>
 
-      <section class="card">
-        <div class="field-label big">지금 우리, 어디쯤이에요?</div>
-        <div class="chips" id="situation-chips" role="radiogroup" aria-label="현재 관계 상황"></div>
+      <section class="card diag-card">
+        <div class="diag-head">
+          <div class="field-label big">지금 우리, 어디쯤이에요?</div>
+          <span class="diag-count" id="diag-count">0/4</span>
+        </div>
+        <p class="diag-sub">4개만 골라주면 지금 상황을 정확하게 읽어요 · 탭 4번, 15초</p>
+        <div id="diag-list"></div>
+        <p class="diag-warn" id="diag-warn" role="alert" hidden></p>
       </section>
 
       <p class="form-error" id="form-error" role="alert" hidden></p>
